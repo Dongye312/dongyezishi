@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    font-family: theme('fontFamily.sans');
+  }
+  /* 触摸目标最小 44×44 */
+  button, [role='button'] {
+    min-height: 44px;
+  }
+}

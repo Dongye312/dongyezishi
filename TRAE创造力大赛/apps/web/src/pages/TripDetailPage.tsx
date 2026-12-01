@@ -1,0 +1,502 @@
+import { useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import BottomSheet from '../components/BottomSheet';
+import PageHeader from '../components/PageHeader';
+import SeatRail from '../components/SeatRail';
+import ServiceNote from '../components/ServiceNote';
+import StatusTag, { tripStatusMeta } from '../components/StatusTag';
+import {
+  LUGGAGE_LABEL,
+  fullDateLabel,
+  remainSeats,
+  timeRange,
+} from '../lib/format';
+import { useDemo } from '../lib/store';
+import type { ApplyResult } from '../lib/store';
+
+export default function TripDetailPage() {
+  const { tripId } = useParams();
+  const { user, trips, requests, apply, withdraw, pickupPoints } = useDemo();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [message, setMessage] = useState('');
+  const [agreed, setAgreed] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [result, setResult] = useState<ApplyResult | null>(null);
+
+  const trip = trips.find((item) => item.id === tripId);
+
+  if (!trip) {
+    return (
+      <section className="page route-page" aria-label="行程详情">
+        <PageHeader title="行程详情" backTo="/" />
+        <div className="route-content">
+          <div className="empty-route">
+            <h2>页面不存在或已结束</h2>
+            <p>该行程可能已失效，或链接地址不正确。不会显示其他成员的私人信息。</p>
+            <Link className="primary-button" to="/">
+              返回同行大厅
+            </Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const isOwner = user?.id === trip.ownerId;
+  const isMember = !!user && trip.members.some((member) => member.userId === user.id);
+  const myRequest = user
+    ? requests.find(
+        (request) =>
+          request.tripId === trip.id &&
+          request.applicantId === user.id &&
+          (request.status === 'PENDING' || request.status === 'ACCEPTED'),
+      )
+    : undefined;
+  const remain = remainSeats(trip.capacity, trip.members.length);
+  const pendingCount = requests.filter(
+    (request) => request.tripId === trip.id && request.status === 'PENDING',
+  ).length;
+  const ownerTripCount = trips.filter((item) => item.ownerId === trip.ownerId).length;
+  const owner = trip.members.find((member) => member.role === 'OWNER') ?? trip.members[0];
+  const joined = trip.members.filter((member) => member.userId !== owner?.userId);
+  const pickup = pickupPoints.find((point) => point.id === trip.pickupPointId);
+  const status = tripStatusMeta(trip);
+
+  const openApply = () => {
+    if (!user) {
+      navigate(`/login?returnTo=${encodeURIComponent(location.pathname)}`);
+      return;
+    }
+    setResult(null);
+    setFormError('');
+    setMessage('');
+    setAgreed(false);
+    setSheetOpen(true);
+  };
+
+  const submitApply = async () => {
+    if (trip.latestArrival && !agreed) {
+      setFormError('请先确认你能在最晚到达时间前到齐。');
+      return;
+    }
+    setFormError('');
+    setResult(await apply(trip.id, message));
+  };
+
+  const renderDock = () => {
+    if (isOwner) {
+      return (
+        <footer className="detail-dock">
+          <div id="detailSecondaryAction" style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+            <Link className="secondary-button" to={`/trips/${trip.id}/requests`} style={{ flex: 1 }}>
+              管理申请{pendingCount > 0 ? `（${pendingCount}）` : ''}
+            </Link>
+            <button className="inline-action" type="button" disabled style={{ flex: 1 }}>
+              编辑计划
+            </button>
+          </div>
+          <p className="dock-hint">发起人确认后，才会开放站内群聊</p>
+        </footer>
+      );
+    }
+
+    if (isMember) {
+      return (
+        <footer className="detail-dock">
+          <div id="detailSecondaryAction" style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+            <Link className="secondary-button" to={`/trips/${trip.id}/chat`} style={{ flex: 1 }}>
+              进入行程群
+            </Link>
+          </div>
+          <p className="dock-hint">请在站内确认集合安排，不分享私人联系方式</p>
+        </footer>
+      );
+    }
+
+    if (myRequest?.status === 'PENDING') {
+      return (
+        <footer className="detail-dock">
+          <div id="detailSecondaryAction" style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+            <button className="secondary-button" type="button" disabled style={{ flex: 1 }}>
+              等待发起人确认
+            </button>
+            <button className="inline-action danger" type="button" onClick={() => void withdraw(myRequest.id)}>
+              撤回申请
+            </button>
+          </div>
+          <p className="dock-hint">发起人确认后，才会开放站内群聊</p>
+        </footer>
+      );
+    }
+
+    const full = remain === 0 || trip.status === 'LOCKED';
+    const closed = trip.status !== 'RECRUITING';
+
+    return (
+      <footer className="detail-dock">
+        <button className="primary-button" type="button" onClick={openApply} disabled={full || closed}>
+          {closed ? '行程已结束招募' : full ? '同行已满员' : '申请加入'}
+        </button>
+        <p className="dock-hint">
+          {full
+            ? '当前没有开放席位，可返回查看其他计划'
+            : closed
+              ? '发起人已停止招募，可以查看其他同行计划'
+              : '发起人确认后，才会开放站内群聊'}
+        </p>
+      </footer>
+    );
+  };
+
+  const renderSheet = () => {
+    if (result?.ok) {
+      return (
+        <div>
+          <div className="notice-block success">
+            <strong>申请已提交</strong>
+            <br />
+            只有发起人确认后，才会开放站内群聊。等待期间可以随时撤回。
+          </div>
+          <div className="plain-list" style={{ marginTop: 16 }}>
+            <button
+              className="primary-button"
+              type="button"
+              onClick={() => {
+                setSheetOpen(false);
+                navigate('/');
+              }}
+            >
+              返回大厅
+            </button>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => {
+                setSheetOpen(false);
+                navigate('/me?tab=joined');
+              }}
+            >
+              查看我的申请
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (result && !result.ok) {
+      if (result.error === 'CONFLICT') {
+        return (
+          <div>
+            <div className="notice-block error">
+              <strong>时间冲突：</strong>这个时间你已经有一条同行。先退出原计划，再申请这一条。
+            </div>
+            {result.conflictTrip && (
+              <div className="chat-credential" style={{ marginTop: 12 }}>
+                <strong>
+                  {result.conflictTrip.pickupPointName} → {result.conflictTrip.destinationName}
+                </strong>
+                <p>
+                  {fullDateLabel(result.conflictTrip.date)} ·{' '}
+                  {timeRange(result.conflictTrip.startTime, result.conflictTrip.endTime)}
+                </p>
+              </div>
+            )}
+            <div className="plain-list" style={{ marginTop: 16 }}>
+              {result.conflictTrip && (
+                <Link
+                  className="primary-button"
+                  to={`/trips/${result.conflictTrip.id}`}
+                  onClick={() => setSheetOpen(false)}
+                >
+                  查看已有行程
+                </Link>
+              )}
+              <button className="secondary-button" type="button" onClick={() => setSheetOpen(false)}>
+                取消申请
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      if (result.error === 'FULL') {
+        return (
+          <div>
+            <div className="notice-block error">
+              <strong>就在刚才，这趟同行已满员。</strong>
+              <br />
+              可以返回大厅查看相似计划，或发布自己的计划。
+            </div>
+            <div className="plain-list" style={{ marginTop: 16 }}>
+              <Link className="primary-button" to="/" onClick={() => setSheetOpen(false)}>
+                查看其他计划
+              </Link>
+              <Link className="secondary-button" to="/trips/new" onClick={() => setSheetOpen(false)}>
+                发布我的计划
+              </Link>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div>
+          <div className="notice-block warning">
+            {result.error === 'ALREADY'
+              ? '你已经申请过这条行程，或已经是有效成员。'
+              : '这条行程暂时无法申请。'}
+          </div>
+          <button
+            className="secondary-button"
+            type="button"
+            style={{ width: '100%', marginTop: 16 }}
+            onClick={() => setSheetOpen(false)}
+          >
+            知道了
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div>
+        <p className="route-lead">提交有上下文的同行申请；发起人确认前不会开放群聊。</p>
+        <div className="chat-credential">
+          <strong>
+            {trip.pickupPointName} → {trip.destinationName}
+          </strong>
+          <p>
+            {fullDateLabel(trip.date)} · {timeRange(trip.startTime, trip.endTime)}
+            {trip.latestArrival ? ` · 最晚 ${trip.latestArrival} 到达` : ''}
+          </p>
+          <p>
+            {status.text} · {LUGGAGE_LABEL[trip.luggage]}
+          </p>
+        </div>
+
+        <div className="form-field" style={{ marginTop: 14 }}>
+          <label htmlFor="join-name">姓名</label>
+          <input id="join-name" value={user?.name ?? ''} readOnly />
+          <p className="form-help">手机号与社交账号不会展示给其他同学。</p>
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="join-note">给发起人留言</label>
+          <textarea
+            id="join-note"
+            maxLength={80}
+            value={message}
+            onChange={(event) => setMessage(event.target.value.slice(0, 80))}
+            placeholder="介绍你的到达安排，不要填写联系方式"
+          />
+          <p className="form-help">最多 80 字，请勿留下手机号或社交账号。</p>
+        </div>
+
+        {trip.latestArrival && (
+          <label className="check-row" style={{ marginTop: 14 }}>
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(event) => setAgreed(event.target.checked)}
+            />
+            <span className="plain-row-main">
+              <span className="plain-row-title">我可以最晚 {trip.latestArrival} 到达</span>
+              <span className="plain-row-copy">请按自己的实际情况确认。</span>
+            </span>
+          </label>
+        )}
+
+        {formError && <p className="field-error" style={{ marginTop: 10 }}>{formError}</p>}
+
+        <div style={{ marginTop: 14 }}>
+          <ServiceNote />
+        </div>
+
+        <button className="primary-button" type="button" style={{ width: '100%', marginTop: 16 }} onClick={submitApply}>
+          提交申请
+        </button>
+      </div>
+    );
+  };
+
+  return (
+    <section className="page detail-page" aria-label="行程详情">
+      <header className="inner-topbar">
+        <Link className="topbar-button" to="/" aria-label="返回同行大厅">
+          <svg
+            className="od-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+        </Link>
+        <h1 className="topbar-title">行程详情</h1>
+        <Link className="inline-action" to="/help">
+          帮助
+        </Link>
+      </header>
+
+      <div className="detail-scroll">
+        <div className="detail-statusline">
+          <StatusTag trip={trip} />
+          <span className="detail-date">{fullDateLabel(trip.date)}</span>
+        </div>
+        <p className="detail-time">{timeRange(trip.startTime, trip.endTime)}</p>
+        <p className="arrive-note">
+          {trip.latestArrival ? `最晚 ${trip.latestArrival} 到达目的地` : '出发前在站内确认到达时间'}
+        </p>
+        <div className="timeband" aria-label="出发时间窗与最晚到达时间">
+          <div>
+            <span className="timeband-label">出发时间窗</span>
+            <span className="timeband-value">{timeRange(trip.startTime, trip.endTime)}</span>
+          </div>
+          <span className="timeband-divider" aria-hidden="true" />
+          <div>
+            <span className="timeband-label">最晚到达</span>
+            <span className="timeband-value">{trip.latestArrival ?? '待确认'}</span>
+          </div>
+        </div>
+
+        <section className="section">
+          <h2 className="section-heading">集合与路线</h2>
+          <div className="route-block">
+            <div className="od-row-top">
+              <div className="route-symbols" aria-hidden="true">
+                <span className="route-dot" />
+                <span className="route-stem" />
+                <span className="route-dot destination" />
+              </div>
+              <div className="od-fill">
+                <div className="route-point">
+                  <span className="route-label">校园集合点</span>
+                  <span className="route-name">{trip.pickupPointName}</span>
+                </div>
+                <div className="route-point">
+                  <span className="route-label">共同目的地</span>
+                  <span className="route-name">{trip.destinationName}</span>
+                  {trip.destinationDetail && (
+                    <span className="route-label" style={{ marginTop: 3 }}>
+                      {trip.destinationDetail}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+            <p className="meetup-note">
+              <strong>集合说明：</strong>
+              {pickup?.description ?? '出发前在站内确认具体位置。'}
+            </p>
+            {trip.note && <p className="meetup-note">{trip.note}</p>}
+          </div>
+        </section>
+
+        <section className="section">
+          <h2 className="section-heading">
+            同行席位 <span className="section-kicker">最多 {trip.capacity} 位同行者</span>
+          </h2>
+          <div className="detail-seat-wrap">
+            <div className="seat-caption">
+              <strong>当前 {trip.members.length} 位同行者</strong>
+              <span>开放 {remain} 个席位</span>
+            </div>
+            <SeatRail members={trip.members} capacity={trip.capacity} />
+            <div
+              className="seat-person-labels"
+              aria-hidden="true"
+              style={{ gridTemplateColumns: `repeat(${trip.capacity}, minmax(0, 1fr))` }}
+            >
+              {Array.from({ length: trip.capacity }, (_, index) => (
+                <span key={index}>
+                  {index === 0 ? '发起人' : index < trip.members.length ? '已加入' : '可申请'}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="members" style={{ marginTop: 10 }}>
+            {owner && (
+              <div className="member-row">
+                <span className="member-initial">{owner.name.slice(0, 1)}</span>
+                <span className="od-fill">
+                  <span className="member-name">{owner.name}</span>
+                  <span className="member-role">发起人 · 校园邀请用户</span>
+                </span>
+                <span className="member-status">发起计划</span>
+              </div>
+            )}
+            {joined.map((member) => (
+              <div className="member-row" key={member.userId}>
+                <span className="member-initial joined">{member.name.slice(0, 1)}</span>
+                <span className="od-fill">
+                  <span className="member-name">{member.name}</span>
+                  <span className="member-role">已加入同行</span>
+                </span>
+                <span className="member-status">已通过</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="section">
+          <h2 className="section-heading">出行信息</h2>
+          <div className="fact-grid">
+            <div className="fact-cell od-stat">
+              <span className="fact-label">行李等级</span>
+              <span className="fact-value">{LUGGAGE_LABEL[trip.luggage]}</span>
+            </div>
+            <div className="fact-cell od-stat">
+              <span className="fact-label">同行人数</span>
+              <span className="fact-value">
+                {trip.members.length} / {trip.capacity} 人
+              </span>
+            </div>
+            <div className="fact-cell od-stat">
+              <span className="fact-label">招募状态</span>
+              <span className="fact-value">{status.text}</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="section">
+          <h2 className="section-heading">计划发起人</h2>
+          <div className="organizer">
+            <span className="member-initial">{trip.ownerName.slice(0, 1)}</span>
+            <span className="organizer-details">
+              <span className="organizer-name">{trip.ownerName}</span>
+              <span className="organizer-proof">校园邀请用户 · 不是正式学籍实名认证</span>
+            </span>
+            <span className="initiated-count">
+              公开发起
+              <br />
+              <strong style={{ color: 'var(--ink-950)', fontSize: 14, lineHeight: '20px' }}>
+                {ownerTripCount} 次
+              </strong>
+            </span>
+          </div>
+        </section>
+
+        <section className="section">
+          <h2 className="section-heading">平台服务范围</h2>
+          <p className="boundary-note">
+            <strong>请注意：</strong>
+            平台只负责同校同行撮合。出租车由参与者在第三方平台自行叫取，车费与乘车服务由第三方提供。
+          </p>
+        </section>
+      </div>
+
+      {renderDock()}
+
+      <BottomSheet open={sheetOpen} title="申请加入" onClose={() => setSheetOpen(false)}>
+        {renderSheet()}
+      </BottomSheet>
+    </section>
+  );
+}

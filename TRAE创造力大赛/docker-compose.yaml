@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: sameplace-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sameplace
+      POSTGRES_USER: sameplace
+      POSTGRES_PASSWORD: sameplace_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - sameplace-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sameplace"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  db-demo:
+    image: postgres:16-alpine
+    container_name: sameplace-db-demo
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sameplace_demo
+      POSTGRES_USER: sameplace_demo
+      POSTGRES_PASSWORD: sameplace_demo
+    ports:
+      - "5433:5432"
+    volumes:
+      - sameplace-db-demo-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sameplace_demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  sameplace-db-data:
+  sameplace-db-demo-data:

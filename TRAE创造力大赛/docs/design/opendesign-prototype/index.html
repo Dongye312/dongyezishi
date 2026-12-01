@@ -1,0 +1,1784 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17385c">
+  <title>同站走 · 校园同行</title>
+  <style>
+    /* OD-LAYOUT-PRIMITIVES v1 — structure only: display, flex/grid, overflow, wrapping, ratio, geometry.
+       Put this @layer first; product CSS outside the layer wins ordinary layout rules.
+       Native hidden and closed-dialog states take precedence over component display rules. */
+    @layer od-layout {
+      [hidden]:not([hidden="until-found" i]) { display: none !important; }
+      dialog:not([open]) { display: none !important; }
+      :where(.od-stack,.od-row,.od-row-top,.od-cluster,.od-grid,.od-field,.od-stat,.od-cell,.od-tile) > :where(*) { min-width: 0; }
+      .od-stack { display: flex; flex-direction: column; gap: var(--od-gap, 8px); }
+      .od-row { display: flex; align-items: center; gap: var(--od-gap, 8px); }
+      .od-row-top { display: flex; align-items: flex-start; gap: var(--od-gap, 8px); }
+      .od-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--od-gap, 8px); }
+      .od-fill { flex: 1 1 0; min-width: 0; }
+      .od-fixed { flex: none; }
+      .od-grid { display: grid; gap: var(--od-gap, 12px); grid-template-columns: repeat(var(--od-cols, 3), minmax(0, 1fr)); }
+      .od-stat, .od-field, .od-cell { display: grid; gap: var(--od-gap, 2px); }
+      :where(.od-stat,.od-field,.od-cell) > :where(*) { display: block; }
+      .od-tile { display: grid; grid-template-rows: auto 1fr; }
+      :where(.od-tile) > :where(*) { display: block; }
+      .od-media { display: block; width: 100%; height: auto; aspect-ratio: var(--od-ratio, auto); }
+      .od-media-cover { object-fit: cover; }
+      .od-icon { display: inline-block; inline-size: var(--od-icon-size, 1em); block-size: var(--od-icon-size, 1em); flex: none; }
+      .od-truncate { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      .od-clamp-2, .od-clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+      .od-clamp-2 { -webkit-line-clamp: 2; }
+      .od-clamp-3 { -webkit-line-clamp: 3; }
+      .od-lines-2 { min-height: calc(2 * 1.4em); }
+      .od-nowrap { white-space: nowrap; }
+      .od-keep { word-break: keep-all; overflow-wrap: anywhere; }
+      .od-screen { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+      .od-scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+      .od-rail { display: flex; gap: var(--od-gap, 8px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding-inline: var(--od-rail-pad, 16px); scroll-padding-inline: var(--od-rail-pad, 16px); }
+      .od-rail::-webkit-scrollbar { display: none; }
+      :where(.od-rail) > :where(*) { flex: none; scroll-snap-align: start; }
+      :where(.od-rail) > :where(:last-child) { margin-inline-end: var(--od-rail-pad, 16px); }
+      .od-spacer { flex: none; visibility: hidden; pointer-events: none; }
+      .od-touch { min-width: 44px; min-height: 44px; }
+    }
+    :root [hidden]:where(:not([hidden="until-found" i])) { display: none; }
+    /* /OD-LAYOUT-PRIMITIVES v1 */
+
+    :root {
+      color-scheme: light;
+      --ink-950: #14263d;
+      --ink-700: #43566b;
+      --ink-500: #607282;
+      --blue-800: #17385c;
+      --blue-100: #e7edf3;
+      --paper-100: #f5f3ec;
+      --paper-0: #fffdf8;
+      --white: #fff;
+      --line-300: #c7d0d7;
+      --signal-red: #a83a2e;
+      --success: #1e6b52;
+      --warning: #946313;
+      --error: #b42318;
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --radius-control: 10px;
+      --radius-card: 12px;
+      --shadow-dock: 0 -6px 22px rgb(20 38 61 / 8%);
+      font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-950);
+      background: #e9edf0;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body { min-width: 320px; }
+    button, select { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid #8ab4dc; outline-offset: 2px; }
+    button:disabled { cursor: not-allowed; }
+
+    body { padding-bottom: 0; }
+    .app {
+      width: min(100%, 430px);
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin-inline: auto;
+      background: var(--paper-100);
+      overflow: clip;
+      box-shadow: 0 0 36px rgb(20 38 61 / 8%);
+    }
+    .page { min-height: 100vh; min-height: 100dvh; }
+    .hall-page { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+    .detail-page { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+    .masthead {
+      min-height: 88px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: calc(12px + env(safe-area-inset-top)) 18px 12px;
+      background: var(--blue-800);
+      color: var(--white);
+    }
+    .wordmark { display: block; font-size: 21px; line-height: 28px; font-weight: 800; letter-spacing: -.03em; }
+    .masthead-sub { display: block; margin-top: 2px; color: #e5edf4; font-size: 12px; line-height: 18px; }
+    .campus-mark {
+      flex: none;
+      padding: 7px 9px;
+      border: 1px solid rgb(255 255 255 / 38%);
+      border-radius: 4px;
+      color: #fff;
+      font-size: 11px;
+      line-height: 16px;
+      white-space: nowrap;
+    }
+    .demo-note {
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      padding: 6px 16px;
+      background: var(--blue-100);
+      color: var(--blue-800);
+      font-size: 12px;
+      line-height: 18px;
+    }
+    .hall-scroll, .detail-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--line-300) transparent; }
+    .hall-scroll { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+    .hall-content { padding: 22px 16px 24px; }
+    .eyebrow { margin: 0 0 6px; color: var(--signal-red); font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: .06em; }
+    .page-title { margin: 0; color: var(--ink-950); font-size: 26px; line-height: 34px; font-weight: 780; letter-spacing: -.035em; }
+    .page-subtitle { margin: 4px 0 0; color: var(--ink-700); font-size: 14px; line-height: 21px; }
+    .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; }
+      .filter-control {
+      width: 100%;
+      height: 44px;
+      padding: 0 30px 0 11px;
+      border: 1px solid var(--line-300);
+      border-radius: var(--radius-control);
+      appearance: none;
+      background: var(--white);
+      color: var(--ink-950);
+      font-size: 14px;
+      line-height: 20px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2343566b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 9px center;
+    }
+    .filter-control[type="search"] { appearance: auto; padding-right: 11px; background-image: none; }
+    .results-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 20px 0 10px; }
+    .results-count { margin: 0; color: var(--ink-700); font-size: 13px; line-height: 20px; }
+    .results-count strong { color: var(--ink-950); font-weight: 700; }
+    .clear-filters { min-height: 40px; padding: 0 4px; border: 0; background: transparent; color: var(--blue-800); font-size: 13px; font-weight: 650; cursor: pointer; }
+    .credential-list { display: grid; gap: 10px; }
+    .credential {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      border: 1px solid var(--line-300);
+      border-radius: var(--radius-card);
+      background: var(--paper-0);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 180ms ease-out, background-color 180ms ease-out, transform 180ms ease-out;
+    }
+    .credential:hover { border-color: #8397aa; background: #fff; }
+    .credential:active { transform: translateY(1px); }
+    .credential-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .credential-meta { color: var(--ink-500); font-size: 11px; line-height: 16px; font-weight: 600; }
+    .status-tag { display: inline-flex; align-items: center; min-height: 23px; padding: 2px 7px; border-radius: 4px; font-size: 11px; line-height: 16px; font-weight: 700; white-space: nowrap; }
+    .status-tag.warning { color: #714a0c; background: #f4ead3; }
+    .status-tag.success { color: #155b45; background: #dcece5; }
+    .status-tag.error { color: #8b1c14; background: #f7e3df; }
+    .time-window { display: block; margin-top: 8px; color: var(--blue-800); font-size: 25px; line-height: 31px; font-weight: 800; letter-spacing: -.025em; }
+    .trip-route { display: block; margin-top: 2px; color: var(--ink-950); font-size: 16px; line-height: 24px; font-weight: 700; }
+    .trip-facts { display: flex; flex-wrap: wrap; gap: 4px 11px; margin-top: 7px; color: var(--ink-700); font-size: 12px; line-height: 18px; }
+    .trip-facts span { display: block; }
+    .credential-rule { height: 1px; margin: 11px 0 9px; border: 0; background: #dce2e5; }
+    .seat-caption { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--ink-700); font-size: 12px; line-height: 18px; }
+    .seat-caption strong { color: var(--ink-950); font-weight: 700; }
+    .seat-rail { display: flex; align-items: center; gap: 0; margin-top: 7px; }
+    .seat-unit { display: flex; flex: 1 1 0; align-items: center; min-width: 0; }
+    .seat-unit:last-child { flex: 0 0 30px; }
+    .seat-node {
+      width: 29px;
+      height: 29px;
+      display: grid;
+      flex: none;
+      place-items: center;
+      border: 1px solid var(--line-300);
+      border-radius: 50%;
+      background: var(--white);
+      color: var(--ink-500);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 700;
+    }
+    .seat-node.owner { border-color: var(--blue-800); background: var(--blue-800); color: var(--white); }
+    .seat-node.member { border-color: var(--success); background: var(--success); color: var(--white); }
+    .seat-node.open { border-style: dashed; color: var(--ink-700); }
+    .seat-link { width: 100%; height: 1px; background: var(--line-300); }
+    .seat-unit:last-child .seat-link { display: none; }
+    .list-endnote { margin: 14px 0 0; color: var(--ink-500); font-size: 11px; line-height: 17px; text-align: center; }
+    .empty-state { padding: 38px 18px; border: 1px solid var(--line-300); border-radius: var(--radius-card); background: var(--paper-0); text-align: center; }
+    .empty-state h2 { margin: 0; font-size: 18px; line-height: 26px; }
+    .empty-state p { margin: 8px 0 18px; color: var(--ink-700); font-size: 14px; line-height: 22px; }
+    .primary-button, .secondary-button {
+      min-height: 48px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 18px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-control);
+      font-size: 15px;
+      line-height: 22px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 180ms ease-out, border-color 180ms ease-out, transform 180ms ease-out;
+    }
+    .primary-button { background: var(--blue-800); color: var(--white); }
+    .primary-button:hover { background: #214c77; }
+    .primary-button:active { transform: translateY(1px); }
+    .primary-button:disabled { background: #8796a2; color: #fff; }
+    .secondary-button { border-color: var(--line-300); background: var(--white); color: var(--ink-950); }
+    .secondary-button:hover { border-color: #8397aa; background: #f8fafb; }
+    .empty-actions { display: flex; flex-direction: column; gap: 8px; }
+    .empty-actions button { width: 100%; }
+
+    .bottom-nav {
+      min-height: calc(64px + env(safe-area-inset-bottom));
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+      border-top: 1px solid var(--line-300);
+      background: var(--white);
+    }
+    .global-bottom-nav { position: fixed; z-index: 20; left: 50%; bottom: 0; width: min(100%, 430px); transform: translateX(-50%); }
+    .nav-item {
+      position: relative;
+      min-width: 44px;
+      min-height: 56px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 3px 2px 5px;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--ink-500);
+      font-size: 11px;
+      line-height: 16px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .nav-item[aria-current="page"] { border-bottom-color: var(--blue-800); color: var(--blue-800); font-weight: 700; }
+    .nav-item .od-icon { --od-icon-size: 20px; }
+    .nav-badge { position: absolute; top: 1px; left: calc(50% + 8px); min-width: 17px; height: 17px; display: grid; place-items: center; padding: 0 4px; border: 1px solid var(--white); border-radius: 9px; background: var(--signal-red); color: var(--white); font-size: 10px; line-height: 14px; font-weight: 700; }
+
+    .inner-topbar {
+      min-height: calc(56px + env(safe-area-inset-top));
+      display: grid;
+      grid-template-columns: 44px 1fr 44px;
+      align-items: end;
+      padding: calc(4px + env(safe-area-inset-top)) 12px 4px;
+      border-bottom: 1px solid #e0e4e6;
+      background: var(--paper-0);
+    }
+    .topbar-button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--ink-950); cursor: pointer; }
+    .topbar-button:hover { background: var(--blue-100); }
+    .topbar-button .od-icon { --od-icon-size: 21px; }
+    .topbar-title { margin: 0; align-self: center; color: var(--ink-950); font-size: 16px; line-height: 24px; font-weight: 700; text-align: center; }
+    .detail-scroll { padding: 18px 16px 26px; }
+    .detail-statusline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .detail-date { color: var(--ink-500); font-size: 12px; line-height: 18px; }
+    .detail-time { margin: 10px 0 0; color: var(--blue-800); font-size: 34px; line-height: 40px; font-weight: 800; letter-spacing: -.04em; }
+    .arrive-note { margin: 4px 0 0; color: var(--ink-700); font-size: 14px; line-height: 21px; }
+    .timeband { display: grid; grid-template-columns: 1fr 1px auto; align-items: stretch; gap: 12px; margin-top: 18px; padding: 13px 14px; border: 1px solid #d4dce2; border-radius: var(--radius-card); background: var(--blue-100); }
+    .timeband-divider { width: 1px; background: #bdcbd5; }
+    .timeband-label { display: block; color: var(--ink-700); font-size: 11px; line-height: 16px; }
+    .timeband-value { display: block; margin-top: 2px; color: var(--ink-950); font-size: 16px; line-height: 23px; font-weight: 700; }
+    .section { margin-top: 24px; }
+    .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 11px; color: var(--ink-950); font-size: 16px; line-height: 24px; font-weight: 750; }
+    .section-kicker { color: var(--ink-500); font-size: 11px; line-height: 16px; font-weight: 500; }
+    .route-block { padding: 14px; border: 1px solid var(--line-300); border-radius: var(--radius-card); background: var(--paper-0); }
+    .route-line { display: grid; grid-template-columns: 22px 1fr; gap: 10px; }
+    .route-symbols { display: grid; grid-template-rows: 12px 25px 12px; justify-items: center; align-items: center; padding-top: 5px; }
+    .route-dot { width: 9px; height: 9px; border: 2px solid var(--blue-800); border-radius: 50%; background: var(--paper-0); }
+    .route-dot.destination { border-color: var(--signal-red); border-radius: 2px; }
+    .route-stem { width: 1px; height: 24px; background: #9cabb7; }
+    .route-point + .route-point { margin-top: 15px; }
+    .route-label { display: block; color: var(--ink-500); font-size: 11px; line-height: 16px; }
+    .route-name { display: block; margin-top: 2px; color: var(--ink-950); font-size: 15px; line-height: 22px; font-weight: 700; }
+    .meetup-note { margin: 12px 0 0; padding-top: 11px; border-top: 1px solid #e1e5e6; color: var(--ink-700); font-size: 13px; line-height: 20px; }
+    .meetup-note strong { color: var(--ink-950); font-weight: 650; }
+    .members { display: grid; gap: 8px; }
+    .member-row { min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 7px 9px; border: 1px solid #dce2e5; border-radius: 9px; background: var(--paper-0); }
+    .member-initial { width: 34px; height: 34px; display: grid; flex: none; place-items: center; border-radius: 50%; background: var(--blue-800); color: var(--white); font-size: 14px; line-height: 20px; font-weight: 700; }
+    .member-initial.joined { background: var(--success); }
+    .member-name { display: block; color: var(--ink-950); font-size: 14px; line-height: 20px; font-weight: 650; }
+    .member-role { display: block; margin-top: 1px; color: var(--ink-500); font-size: 11px; line-height: 16px; }
+    .member-status { margin-left: auto; color: var(--success); font-size: 11px; line-height: 16px; font-weight: 650; }
+    .detail-seat-wrap { padding: 12px 13px; border: 1px solid var(--line-300); border-radius: var(--radius-card); background: var(--paper-0); }
+    .detail-seat-wrap .seat-node { width: 32px; height: 32px; }
+    .seat-person-labels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-top: 6px; color: var(--ink-500); font-size: 10px; line-height: 14px; text-align: center; }
+    .fact-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line-300); border-radius: var(--radius-card); background: var(--paper-0); }
+    .fact-cell { min-height: 70px; padding: 12px 9px; }
+    .fact-cell + .fact-cell { border-left: 1px solid #dce2e5; }
+    .fact-label { display: block; color: var(--ink-500); font-size: 11px; line-height: 16px; }
+    .fact-value { display: block; margin-top: 5px; color: var(--ink-950); font-size: 13px; line-height: 19px; font-weight: 700; }
+    .organizer { display: flex; align-items: center; gap: 11px; padding: 13px; border: 1px solid var(--line-300); border-radius: var(--radius-card); background: var(--paper-0); }
+    .organizer .member-initial { width: 40px; height: 40px; font-size: 15px; }
+    .organizer-details { flex: 1; min-width: 0; }
+    .organizer-name { display: block; color: var(--ink-950); font-size: 14px; line-height: 20px; font-weight: 700; }
+    .organizer-proof { display: block; margin-top: 3px; color: var(--ink-700); font-size: 11px; line-height: 16px; }
+    .initiated-count { color: var(--ink-500); font-size: 11px; line-height: 16px; text-align: right; }
+    .boundary-note { margin: 0; padding: 13px 14px; border: 1px solid #d8dfe3; border-radius: 9px; background: #f0f3f5; color: var(--ink-700); font-size: 12px; line-height: 19px; }
+    .boundary-note strong { color: var(--ink-950); font-weight: 700; }
+    .detail-dock { padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid #e0e4e6; background: var(--paper-0); box-shadow: var(--shadow-dock); }
+    .detail-dock .primary-button { width: 100%; }
+    #detailSecondaryAction:not([hidden]) { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    #detailSecondaryAction:not([hidden]) .secondary-button { width: 100%; }
+    #detailSecondaryAction .secondary-button, #detailSecondaryAction .inline-action { flex: 1; }
+    #detailSecondaryAction:not([hidden]) { display: flex; gap: 8px; margin-bottom: 8px; }
+    #detailSecondaryAction .secondary-button, #detailSecondaryAction .inline-action { flex: 1; }
+    .dock-hint { margin: 7px 0 0; color: var(--ink-500); font-size: 11px; line-height: 16px; text-align: center; }
+    .toast {
+      position: fixed;
+      z-index: 10;
+      left: 50%;
+      bottom: calc(82px + env(safe-area-inset-bottom));
+      width: max-content;
+      max-width: min( calc(100vw - 32px), 390px );
+      padding: 11px 14px;
+      border-radius: 8px;
+      background: var(--ink-950);
+      color: var(--white);
+      font-size: 13px;
+      line-height: 19px;
+      text-align: center;
+      box-shadow: 0 8px 24px rgb(20 38 61 / 18%);
+      transform: translate(-50%, 0);
+      animation: toast-in 180ms ease-out both;
+    }
+    @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+    @media (min-width: 431px) {
+      .app { min-height: min(100dvh, 932px); }
+      .page { min-height: min(100dvh, 932px); }
+    }
+    @media (max-width: 375px) {
+      .hall-content { padding-inline: 12px; }
+      .detail-scroll { padding-inline: 12px; }
+      .credential { padding: 12px; }
+      .time-window { font-size: 23px; }
+      .filters { gap: 7px; }
+      .filter-control { padding-left: 9px; padding-right: 25px; font-size: 13px; background-position: right 6px center; }
+      .fact-cell { padding-inline: 7px; }
+    }
+
+    /* Secondary route surfaces */
+    .route-page { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+    .route-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 16px calc(84px + env(safe-area-inset-bottom)); }
+    .route-content.with-dock { padding-bottom: 24px; }
+    .route-lead { margin: 0 0 18px; color: var(--ink-700); font-size: 14px; line-height: 22px; }
+    .route-heading { margin: 0 0 14px; color: var(--ink-950); font-size: 20px; line-height: 28px; font-weight: 750; letter-spacing: -.025em; }
+    .route-section { margin-top: 24px; }
+    .route-section:first-child { margin-top: 0; }
+    .plain-list { display: grid; gap: 10px; }
+    .plain-row { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border: 1px solid var(--line-300); border-radius: var(--radius-card); background: var(--paper-0); }
+    .plain-row-main { flex: 1; min-width: 0; }
+    .plain-row-title { display: block; color: var(--ink-950); font-size: 15px; line-height: 22px; font-weight: 700; }
+    .plain-row-copy { display: block; margin-top: 4px; color: var(--ink-700); font-size: 13px; line-height: 20px; }
+    .plain-row-meta { display: block; margin-top: 6px; color: var(--ink-500); font-size: 11px; line-height: 16px; }
+    .inline-action { min-height: 44px; padding: 0 8px; border: 0; background: transparent; color: var(--blue-800); font-size: 13px; line-height: 18px; font-weight: 700; cursor: pointer; }
+    .inline-action:disabled { color: var(--ink-500); opacity: .65; cursor: not-allowed; }
+    .inline-action.danger { color: var(--signal-red); }
+    .segmented { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 4px; padding: 4px; border: 1px solid var(--line-300); border-radius: 10px; background: #edf0f1; }
+    .segment { min-height: 40px; padding: 4px 7px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-700); font-size: 13px; line-height: 18px; font-weight: 600; cursor: pointer; }
+    .segment[aria-pressed="true"] { background: var(--white); color: var(--blue-800); box-shadow: 0 1px 3px rgb(20 38 61 / 10%); }
+    .form-section { margin-top: 22px; }
+    .form-section h2 { margin: 0 0 12px; color: var(--ink-950); font-size: 16px; line-height: 24px; font-weight: 750; }
+    .form-field { display: grid; gap: 6px; margin-top: 13px; }
+    .form-field:first-child { margin-top: 0; }
+    .form-field label, .form-label { color: var(--ink-950); font-size: 13px; line-height: 18px; font-weight: 650; }
+    .form-field input, .form-field select, .form-field textarea {
+      width: 100%; min-height: 50px; padding: 12px;
+      border: 1px solid var(--line-300); border-radius: var(--radius-control);
+      background: var(--white); color: var(--ink-950); font: inherit; font-size: 16px; line-height: 24px;
+    }
+    .form-field textarea { min-height: 92px; resize: vertical; }
+    .form-help, .field-error { margin: 0; color: var(--ink-500); font-size: 12px; line-height: 18px; }
+    .field-error { color: var(--error); }
+    .destination-wrap { position: relative; }
+    .destination-search-row { margin-top: 14px; }
+    .destination-search-row input { min-height: 50px; padding: 12px; border: 1px solid var(--line-300); border-radius: var(--radius-control); background: var(--white); color: var(--ink-950); font: inherit; font-size: 16px; line-height: 24px; }
+    .suggestions { display: grid; gap: 0; margin: 6px 0 0; padding: 0; border: 1px solid var(--line-300); border-radius: 9px; background: var(--white); list-style: none; overflow: hidden; }
+    .suggestions button { width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 11px; border: 0; border-bottom: 1px solid #e3e7e9; background: var(--white); text-align: left; cursor: pointer; }
+    .suggestions li:last-child button { border-bottom: 0; }
+    .suggestions button:hover, .suggestions button[aria-selected="true"] { background: var(--blue-100); }
+    .suggestion-name { display: block; color: var(--ink-950); font-size: 14px; line-height: 20px; font-weight: 650; }
+    .suggestion-meta { display: block; color: var(--ink-500); font-size: 11px; line-height: 16px; }
+    .suggestion-badge { flex: none; color: var(--success); font-size: 11px; line-height: 16px; }
+    .form-bottom { padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid #e0e4e6; background: var(--paper-0); box-shadow: var(--shadow-dock); }
+    .form-bottom .primary-button { width: 100%; }
+    .notice-block { padding: 13px 14px; border: 1px solid #d8dfe3; border-radius: 9px; background: #f0f3f5; color: var(--ink-700); font-size: 13px; line-height: 20px; }
+    .notice-block strong { color: var(--ink-950); }
+    .notice-block.warning { border-color: #ead9b5; background: #fbf3e4; color: #714a0c; }
+    .notice-block.success { border-color: #c5ded3; background: #e8f2ed; color: #155b45; }
+    .notice-block.error { border-color: #edc7c1; background: #fbebe8; color: #8b1c14; }
+    .empty-route { padding: 30px 18px; border: 1px solid var(--line-300); border-radius: var(--radius-card); background: var(--paper-0); text-align: center; }
+    .empty-route h2 { margin: 0; font-size: 17px; line-height: 25px; }
+    .empty-route p { margin: 8px 0 16px; color: var(--ink-700); font-size: 13px; line-height: 20px; }
+    .status-icon { width: 34px; height: 34px; display: grid; flex: none; place-items: center; border: 1px solid #cbd5dc; border-radius: 50%; background: var(--blue-100); color: var(--blue-800); font-size: 14px; line-height: 20px; font-weight: 750; }
+    .status-icon.unread { border-color: #e7c2bc; background: #f7e3df; color: var(--signal-red); }
+    .unread-dot { width: 8px; height: 8px; flex: none; margin-top: 7px; border-radius: 50%; background: var(--signal-red); }
+    .profile-band { display: flex; align-items: center; gap: 12px; padding: 16px; border-bottom: 1px solid #dce2e5; background: var(--paper-0); }
+    .profile-initial { width: 48px; height: 48px; display: grid; flex: none; place-items: center; border-radius: 50%; background: var(--blue-800); color: white; font-size: 18px; line-height: 26px; font-weight: 750; }
+    .setting-list { display: grid; margin-top: 22px; border-top: 1px solid #dce2e5; }
+    .setting-row { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 2px; border: 0; border-bottom: 1px solid #dce2e5; background: transparent; color: var(--ink-950); text-align: left; cursor: pointer; }
+    .setting-row span { display: block; font-size: 14px; line-height: 20px; font-weight: 600; }
+    .setting-row small { display: block; margin-top: 3px; color: var(--ink-500); font-size: 11px; line-height: 16px; font-weight: 400; }
+    .setting-row::after { content: "›"; color: var(--ink-500); font-size: 22px; line-height: 26px; }
+    .settings-badge { display: inline-grid; min-width: 18px; height: 18px; place-items: center; margin-left: 5px; padding-inline: 5px; border-radius: 10px; background: var(--signal-red); color: var(--white); font-size: 10px; line-height: 14px; vertical-align: 1px; }
+    .settings-badge[hidden] { display: none; }
+    .chat-thread { display: grid; gap: 12px; padding: 14px 0; }
+    .chat-date { color: var(--ink-500); font-size: 11px; line-height: 16px; text-align: center; }
+    .chat-system { justify-self: center; max-width: 90%; padding: 7px 10px; border-radius: 6px; background: #e8ecee; color: var(--ink-700); font-size: 11px; line-height: 17px; text-align: center; }
+    .chat-message { max-width: 82%; padding: 10px 12px; border: 1px solid #dce2e5; border-radius: 10px 10px 10px 3px; background: var(--paper-0); color: var(--ink-950); font-size: 14px; line-height: 21px; }
+    .chat-message.mine { justify-self: end; border-color: #c8d6e1; border-radius: 10px 10px 3px 10px; background: var(--blue-100); }
+    .chat-sender { display: block; margin-bottom: 4px; color: var(--ink-500); font-size: 11px; line-height: 16px; }
+    .chat-compose { display: grid; grid-template-columns: 1fr 52px; align-items: end; gap: 8px; }
+    .chat-compose textarea { min-height: 48px; max-height: 120px; resize: vertical; border: 1px solid var(--line-300); border-radius: 10px; padding: 11px; background: #fff; color: var(--ink-950); font: inherit; font-size: 16px; line-height: 22px; }
+    .chat-compose button { min-height: 48px; padding: 0 9px; }
+    .route-page:has(#chatForm) .route-content { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+    .route-page.with-chat-form .route-content { padding-bottom: calc(180px + env(safe-area-inset-bottom)); }
+    .chat-compose { position: sticky; z-index: 3; bottom: calc(64px + env(safe-area-inset-bottom)); padding: 8px; border: 1px solid var(--line-300); border-radius: 12px; background: var(--paper-100); box-shadow: 0 2px 10px rgb(20 38 61 / 8%); }
+    .route-page:has(#joinForm) { position: fixed; z-index: 19; inset: 0; display: block; width: min(100%, 430px); height: 100dvh; min-height: 0; left: 50%; transform: translateX(-50%); background: rgb(20 38 61 / 42%); }
+    .route-page:has(#joinForm) .inner-topbar { position: absolute; z-index: 2; right: 0; bottom: calc(64px + env(safe-area-inset-bottom) + min(88dvh, 720px) - 56px); left: 0; min-height: 56px; border: 1px solid var(--line-300); border-bottom: 0; border-radius: 16px 16px 0 0; background: var(--paper-0); }
+    .route-page:has(#joinForm) .route-content { position: absolute; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); left: 0; height: min(88dvh, 720px); max-height: calc(100dvh - 64px - env(safe-area-inset-bottom)); padding: 68px 16px 24px; border: 1px solid var(--line-300); border-bottom: 0; border-radius: 16px 16px 0 0; background: var(--paper-0); box-shadow: 0 -10px 40px rgb(20 38 61 / 18%); }
+    .route-dialog { width: min(100%, 430px); max-width: 100%; max-height: 88dvh; margin: auto auto 0; padding: 0; border: 0; border-radius: 16px 16px 0 0; background: var(--paper-0); color: var(--ink-950); box-shadow: 0 -10px 40px rgb(20 38 61 / 18%); }
+    .route-dialog::backdrop { background: rgb(12 26 42 / 48%); }
+    .dialog-inner { max-height: 88dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding-bottom: env(safe-area-inset-bottom); }
+    .dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #e0e4e6; }
+    .dialog-header h2 { margin: 0; font-size: 17px; line-height: 24px; }
+    .dialog-scroll { overflow-y: auto; padding: 16px; }
+    .dialog-footer { padding: 10px 16px; border-top: 1px solid #e0e4e6; background: var(--paper-0); }
+    .dialog-footer .primary-button { width: 100%; }
+    .tab-count { display: inline-block; margin-left: 4px; color: var(--ink-500); font-size: 11px; }
+    .request-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+    .request-actions .primary-button { flex: 1; }
+    .chat-credential { padding: 13px; border: 1px solid var(--line-300); border-radius: 10px; background: var(--paper-0); }
+    .chat-credential strong { display: block; font-size: 14px; line-height: 20px; }
+    .chat-credential p { margin: 6px 0 0; color: var(--ink-700); font-size: 12px; line-height: 19px; }
+    .ride-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line-300); border-radius: 9px; background: var(--paper-0); }
+    .ride-status strong, .ride-status small { display: block; }
+    .ride-status strong { font-size: 13px; line-height: 19px; }
+    .ride-status small { margin-top: 2px; color: var(--ink-500); font-size: 11px; line-height: 16px; }
+    .admin-tabs { margin-bottom: 14px; }
+    .soft-divider { height: 1px; margin: 20px 0; border: 0; background: #dce2e5; }
+    .toast { z-index: 50; }
+
+    /* Main tab destinations */
+    .route-content:has(.publish-intro) { padding-top: 14px; }
+    .publish-intro { margin-bottom: 14px; }
+    .publish-intro .route-lead { margin: 0; }
+    .publish-progress { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 4px; color: var(--ink-500); font-size: 12px; line-height: 18px; }
+    .publish-progress strong { color: var(--blue-800); font-weight: 700; }
+    .publish-progress-track { height: 3px; overflow: hidden; border-radius: 2px; background: #dbe2e6; }
+    .publish-progress-fill { width: 0; height: 100%; background: var(--blue-800); transition: width 160ms ease-out; }
+    .route-content:has(#publishForm) { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+    #publishForm { padding-bottom: 6px; }
+    #publishForm .form-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid #dce2e5; }
+    #publishForm .form-section:first-of-type { margin-top: 12px; padding-top: 0; border-top: 0; }
+    #publishForm .form-section h2 { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+    .form-step { width: 24px; height: 24px; display: grid; flex: none; place-items: center; border: 1px solid #c7d0d7; border-radius: 50%; color: var(--blue-800); font-size: 11px; line-height: 16px; font-weight: 700; }
+    .publish-submit-wrap { position: sticky; z-index: 2; bottom: calc(64px + env(safe-area-inset-bottom)); margin: 10px -16px -10px; padding: 12px 16px 10px; border-top: 1px solid #dce2e5; background: var(--paper-100); }
+    .publish-submit-wrap .primary-button { width: 100%; }
+    .message-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .message-summary p { margin: 0; color: var(--ink-700); font-size: 13px; line-height: 20px; }
+    .message-summary strong { color: var(--ink-950); font-size: 20px; line-height: 28px; }
+    .message-list { display: grid; gap: 0; overflow: hidden; border: 1px solid var(--line-300); border-radius: var(--radius-card); background: var(--paper-0); }
+    .message-item { width: 100%; min-height: 88px; display: grid; grid-template-columns: 38px minmax(0, 1fr) 8px; align-items: start; gap: 11px; padding: 14px 12px; border: 0; border-bottom: 1px solid #e2e6e8; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+    .message-item:last-child { border-bottom: 0; }
+    .message-item:hover { background: #fff; }
+    .message-item:active { background: var(--blue-100); }
+    .message-item .status-icon { width: 36px; height: 36px; font-size: 11px; }
+    .message-item-content { min-width: 0; }
+    .message-item-title { display: block; color: var(--ink-950); font-size: 14px; line-height: 21px; font-weight: 700; }
+    .message-item-copy { display: -webkit-box; margin-top: 3px; overflow: hidden; color: var(--ink-700); font-size: 12px; line-height: 18px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .message-item-meta { display: block; margin-top: 5px; color: var(--ink-500); font-size: 11px; line-height: 16px; }
+    .message-item .unread-dot { margin-top: 6px; }
+    .message-group-label { margin: 20px 0 8px; color: var(--ink-700); font-size: 12px; line-height: 18px; font-weight: 700; }
+    .message-group-label:first-child { margin-top: 0; }
+    .message-filter { margin-bottom: 14px; }
+    .profile-band { margin: -20px -16px 0; min-height: 92px; border-bottom: 0; background: var(--paper-0); }
+    .profile-initial { border-radius: 12px; }
+    .profile-band .member-name { font-size: 17px; line-height: 24px; }
+    .profile-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--ink-500); font-size: 11px; line-height: 16px; }
+    .login-stepper { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin-top: 22px; color: var(--ink-500); font-size: 12px; }
+    .login-stepper > span { display: flex; align-items: center; gap: 7px; }
+    .login-stepper > span::first-letter { color: var(--ink-700); }
+    .login-stepper .current { color: var(--blue-800); font-weight: 700; }
+    .login-stepper .complete { color: var(--success); font-weight: 700; }
+    .login-stepper i { height: 1px; background: var(--line-300); }
+    .my-tabs { margin-top: 0; padding-inline: 16px; border-top: 1px solid #e4e7e8; border-right: 0; border-left: 0; border-radius: 0; background: var(--paper-0); }
+    .my-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+    .my-overview-item { padding: 11px 12px; border: 1px solid var(--line-300); border-radius: 9px; background: var(--paper-0); }
+    .my-overview-item strong { display: block; color: var(--ink-950); font-size: 17px; line-height: 23px; }
+    .my-overview-item span { display: block; margin-top: 2px; color: var(--ink-500); font-size: 11px; line-height: 16px; }
+    .my-list-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .my-list-heading .route-heading { margin-bottom: 10px; }
+    .my-list-heading span { color: var(--ink-500); font-size: 11px; line-height: 16px; }
+    .my-trip-list { display: grid; gap: 10px; }
+    .my-trip { padding: 10px; border: 1px solid var(--line-300); border-radius: var(--radius-card); background: var(--paper-0); }
+    .my-trip .credential { padding: 3px 2px 10px; border: 0; border-radius: 0; background: transparent; }
+    .my-trip .credential:hover { background: transparent; }
+    .my-trip .time-window { margin-top: 6px; font-size: 22px; line-height: 28px; }
+    .my-trip-actions { display: flex; flex-wrap: wrap; gap: 4px 8px; padding-top: 5px; border-top: 1px solid #e2e6e8; }
+    .my-trip-actions .inline-action { padding-inline: 5px; }
+    .setting-heading { margin: 25px 0 4px; color: var(--ink-500); font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: .02em; }
+    @media (max-width: 375px) {
+      .message-item { grid-template-columns: 34px minmax(0, 1fr) 8px; gap: 9px; padding-inline: 10px; }
+      .profile-band { margin-inline: -12px; padding-inline: 12px; }
+      .publish-submit-wrap { margin-inline: -12px; padding-inline: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" id="app">
+    <section class="page hall-page" id="hallPage" aria-label="同行大厅">
+      <header>
+        <div class="masthead">
+          <div>
+            <span class="wordmark">同站走</span>
+            <span class="masthead-sub">同校同行 · 自行叫车</span>
+          </div>
+          <span class="campus-mark">校园邀请用户</span>
+        </div>
+        <div class="demo-note">示例模式 · 以下姓名、行程和次数均为虚构</div>
+      </header>
+      <div class="hall-scroll" id="hallScroll">
+        <div class="hall-content">
+          <p class="eyebrow">把时间与同行条件先核对清楚</p>
+          <h1 class="page-title">明天，同路找同行</h1>
+          <p class="page-subtitle">同校学生发起 · 通过后再站内沟通</p>
+
+          <div class="filters" aria-label="筛选同行计划">
+            <label class="od-field">
+              <span class="filter-label" hidden>出发日期</span>
+              <select class="filter-control" id="dateFilter" aria-label="出发日期">
+                <option value="tomorrow">明天 · 12月1日</option>
+                <option value="today">今天 · 11月30日</option>
+              </select>
+            </label>
+            <label class="od-field">
+              <span class="filter-label" hidden>目的地</span>
+              <input class="filter-control" id="destinationSearch" type="search" autocomplete="off" aria-label="目的地，可自由输入" placeholder="任意目的地">
+            </label>
+            <label class="od-field">
+              <span class="filter-label" hidden>时间范围</span>
+              <select class="filter-control" id="timeFilter" aria-label="出发时间范围">
+                <option value="all">全部时间</option>
+                <option value="morning">11:00–12:00</option>
+                <option value="noon">12:00–13:00</option>
+                <option value="afternoon">13:00 以后</option>
+              </select>
+            </label>
+            <label class="od-field">
+              <span class="filter-label" hidden>集合点</span>
+              <select class="filter-control" id="meetupFilter" aria-label="校园集合点">
+                <option value="all">全部集合点</option>
+                <option value="东门">东门</option>
+                <option value="北门">北门</option>
+              </select>
+            </label>
+          </div>
+          <div id="hallSuggestions"></div>
+
+          <div class="results-head">
+            <p class="results-count" id="resultsCount" aria-live="polite"></p>
+            <button class="clear-filters" id="clearFilters" type="button">清除筛选</button>
+          </div>
+          <div class="credential-list" id="credentialList"></div>
+          <section class="empty-state" id="emptyState" hidden>
+            <h2>明天没有匹配的同行计划</h2>
+            <p>可以换个时间窗，或先发布自己的计划。</p>
+            <div class="empty-actions">
+              <button class="primary-button" type="button" data-route="/trips/new">发布我的计划</button>
+              <button class="secondary-button" type="button" id="emptyClear">清除筛选</button>
+            </div>
+          </section>
+          <p class="list-endnote" id="listEndnote">计划由同校用户发起，出行安排由同行者自行确认</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="page detail-page" id="detailPage" aria-label="行程详情" hidden>
+      <header class="inner-topbar">
+        <button class="topbar-button" id="backButton" type="button" aria-label="返回同行大厅">
+          <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <h1 class="topbar-title">行程详情</h1>
+        <button class="inline-action detail-top-action" id="detailHelpButton" type="button">帮助</button>
+      </header>
+      <div class="detail-scroll" id="detailScroll">
+        <div class="detail-statusline">
+          <span class="status-tag warning" id="detailStatus">还差 2 人</span>
+          <span class="detail-date" id="detailDate">明天 · 11月31日</span>
+        </div>
+        <p class="detail-time" id="detailTime">11:00—11:30</p>
+        <p class="arrive-note" id="arriveNote">最晚 11:50 到达车站</p>
+        <div class="timeband" aria-label="出发时间窗与最晚到达时间">
+          <div><span class="timeband-label">出发时间窗</span><span class="timeband-value" id="timebandWindow">11:00—11:30</span></div>
+          <span class="timeband-divider" aria-hidden="true"></span>
+          <div><span class="timeband-label">最晚到达</span><span class="timeband-value" id="timebandArrival">11:50</span></div>
+        </div>
+
+        <section class="section">
+          <h2 class="section-heading">集合与路线</h2>
+          <div class="route-block">
+            <div class="od-row-top">
+              <div class="route-symbols" aria-hidden="true"><span class="route-dot"></span><span class="route-stem"></span><span class="route-dot destination"></span></div>
+              <div class="od-fill">
+                <div class="route-point"><span class="route-label">校园集合点</span><span class="route-name" id="routeMeetup">东门</span></div>
+                <div class="route-point"><span class="route-label">共同目的地</span><span class="route-name" id="routeDestination">XX 东站</span></div>
+              </div>
+            </div>
+            <p class="meetup-note"><strong>集合说明：</strong><span id="meetupDescription">东门便利店门口，出发前在站内确认具体位置。</span></p>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2 class="section-heading">同行席位 <span class="section-kicker" id="detailCapacityLabel">最多 4 位同行者</span></h2>
+          <div class="detail-seat-wrap">
+            <div class="seat-caption"><strong>当前 2 位同行者</strong><span>开放 2 个席位</span></div>
+            <div class="seat-rail" role="img" aria-label="席位情况：已占 2 席，剩余 2 席">
+              <span class="seat-unit"><span class="seat-node owner">林</span><span class="seat-link"></span></span>
+              <span class="seat-unit"><span class="seat-node member">沈</span><span class="seat-link"></span></span>
+              <span class="seat-unit"><span class="seat-node open">+</span><span class="seat-link"></span></span>
+              <span class="seat-unit"><span class="seat-node open">+</span><span class="seat-link"></span></span>
+            </div>
+            <div class="seat-person-labels" aria-hidden="true"><span>发起人</span><span>已加入</span><span>可申请</span><span>可申请</span></div>
+          </div>
+          <div class="members" style="margin-top:10px">
+            <div class="member-row"><span class="member-initial">林</span><span class="od-fill"><span class="member-name">林清和</span><span class="member-role">发起人 · 校园邀请用户</span></span><span class="member-status">发起计划</span></div>
+            <div class="member-row"><span class="member-initial joined">沈</span><span class="od-fill"><span class="member-name">沈禾</span><span class="member-role">已加入同行</span></span><span class="member-status">已通过</span></div>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2 class="section-heading">出行信息</h2>
+          <div class="fact-grid">
+            <div class="fact-cell od-stat"><span class="fact-label">行李等级</span><span class="fact-value" id="factLuggage">普通行李</span></div>
+            <div class="fact-cell od-stat"><span class="fact-label">同行人数</span><span class="fact-value">2 / 4 人</span></div>
+            <div class="fact-cell od-stat"><span class="fact-label">招募状态</span><span class="fact-value">还差 2 人</span></div>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2 class="section-heading">计划发起人</h2>
+          <div class="organizer">
+            <span class="member-initial">林</span>
+            <span class="organizer-details"><span class="organizer-name" id="organizerName">林清和</span><span class="organizer-proof">校园邀请用户 · 不是正式学籍实名认证</span></span>
+            <span class="initiated-count">公开发起<br><strong id="initiatedCount" style="color:var(--ink-950);font-size:14px;line-height:20px">3 次</strong></span>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2 class="section-heading">平台服务范围</h2>
+          <p class="boundary-note"><strong>请注意：</strong>平台只负责同校同行撮合。出租车由参与者在第三方平台自行叫取，车费与乘车服务由第三方提供。</p>
+        </section>
+      </div>
+      <footer class="detail-dock">
+        <div id="detailSecondaryAction" hidden></div>
+        <button class="primary-button" id="applyButton" type="button">申请加入</button>
+        <p class="dock-hint">发起人确认后，才会开放站内群聊</p>
+      </footer>
+    </section>
+
+    <section class="page route-page" id="routePage" aria-label="应用页面" hidden>
+      <header class="inner-topbar">
+        <button class="topbar-button" id="routeBack" type="button" aria-label="返回上一页">
+          <svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <h1 class="topbar-title" id="routeTitle">页面</h1>
+        <button class="inline-action" id="routeTopAction" type="button" hidden></button>
+      </header>
+      <div class="route-content" id="routeContent"></div>
+    </section>
+  </main>
+  <nav class="bottom-nav global-bottom-nav" id="routeBottomNav" aria-label="主导航">
+    <a class="nav-item" href="#/" data-tab="hall"><svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>同行大厅</span></a>
+    <a class="nav-item" href="#/trips/new" data-tab="publish"><svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>发布</span></a>
+    <a class="nav-item" href="#/messages" data-tab="messages" aria-label="消息"><svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg><span>消息</span><span class="nav-badge" id="messagesNavBadge" aria-hidden="true" hidden></span></a>
+    <a class="nav-item" href="#/me" data-tab="me"><svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg><span>我的</span></a>
+  </nav>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <dialog class="route-dialog" id="actionDialog" aria-labelledby="dialogTitle"></dialog>
+
+  <script>
+    (() => {
+      const trips = [
+        { id: "trip-1", date: "tomorrow", dateLabel: "明天 · 12月1日", serial: "同行计划 01", time: "11:00—11:30", start: 660, arrival: "11:50", meetup: "东门", destination: "XX 东站", luggage: "普通行李", organizer: "林清和", initial: "林", capacity: 4, occupied: 2, joined: [{ name: "周同学", initial: "周" }], status: "还差 2 人", description: "东门便利店门口，出发前在站内确认具体位置。", applications: [], kind: "joined" },
+        { id: "trip-2", date: "tomorrow", dateLabel: "明天 · 12月1日", serial: "同行计划 02", time: "12:10—12:40", start: 730, arrival: "13:10", meetup: "北门", destination: "市人民医院新院区", luggage: "大件较多", organizer: "周同学", account: "周同学", initial: "周", capacity: 4, occupied: 2, joined: [{ name: "顾同学", initial: "顾" }], status: "还差 2 人", description: "北门公交站旁集合，出发前在站内确认具体位置。", applications: [{ name: "林清和", account: "体验同学", initial: "林", note: "我会提前十分钟到北门，带一个登机箱。", time: "2 分钟前", status: "pending" }, { name: "唐同学", account: "体验同学", initial: "唐", note: "行程时间合适，想一起前往。", time: "18 分钟前", status: "pending" }], kind: "created" },
+        { id: "trip-3", date: "tomorrow", dateLabel: "明天 · 12月1日", serial: "同行计划 03", time: "13:00—13:30", start: 780, arrival: "14:40", meetup: "东门", destination: "江湾体育中心", luggage: "普通行李", organizer: "许知夏", initial: "许", capacity: 4, occupied: 2, joined: [{ name: "唐同学", initial: "唐" }], status: "还差 2 人", description: "东门便利店门口集合，出发前在站内确认具体位置。", applications: [], kind: "open" },
+        { id: "trip-today", date: "today", dateLabel: "今天 · 11月30日", serial: "同行计划 04", time: "11:20—11:50", start: 680, arrival: "12:10", meetup: "北门", destination: "XX 机场", luggage: "普通行李", organizer: "程予", initial: "程", capacity: 4, occupied: 2, joined: [{ name: "梁同学", initial: "梁" }], status: "还差 2 人", description: "北门公交站旁集合，出发前在站内确认具体位置。", applications: [], kind: "open" }
+      ];
+      const suggestions = [
+        { name: "市人民医院", meta: "中心城区 · 医院", alias: "人民医院", saved: true },
+        { name: "市人民医院新院区", meta: "南城片区 · 医院", alias: "人民医院新院区", saved: true },
+        { name: "江湾体育中心", meta: "江湾片区 · 场馆", alias: "江湾", saved: false },
+        { name: "XX 东站", meta: "东城片区 · 车站", alias: "东站", saved: true },
+        { name: "XX 机场", meta: "临空片区 · 机场", alias: "机场", saved: true }
+      ];
+      const state = {
+        sessionActive: false,
+        loginStep: "credentials",
+        isAdmin: false,
+        applicant: "周同学",
+        initials: "周",
+        activeTab: "hall",
+        myTab: "created",
+        messageTab: "all",
+        adminTab: "reports",
+        published: [],
+        submitted: [],
+        dismissed: [],
+        joinDrafts: {},
+        publishDraft: null,
+        reportSent: false,
+        notifications: [
+          { id: `request-trip-2-${encodeURIComponent("体验同学")}`, type: "request", group: "今天", title: "林清和申请加入你的同行", copy: "北门 → 市人民医院新院区 · 留言：我会提前十分钟到集合点。", time: "2 分钟前", route: "/trips/trip-2/requests", unread: true, read: false, icon: "申", account: "周同学" },
+          { id: `application-result-trip-2-${encodeURIComponent("体验同学")}`, type: "request", group: "今天", title: "申请已提交，等待发起人确认", copy: "北门 → 市人民医院新院区 · 通过后才开放行程群", time: "2 分钟前", route: "/trips/trip-2/application", unread: false, read: true, icon: "申", account: "体验同学" },
+          { id: "accepted-trip-1", type: "trip", group: "今天", title: "申请已通过，可以进入行程群", copy: "你已加入明天 11:00 的同行，出发前请和同行者确认集合安排。", time: "今天 09:18", route: "/trips/trip-1/chat", unread: true, read: false, icon: "行", account: "周同学" },
+          { id: "updated-trip-2", type: "change", group: "更早", title: "行程时间有更新", copy: "北门 → 市人民医院新院区 · 查看当前安排。", time: "昨天", route: "/trips/trip-2", unread: false, read: true, icon: "时" },
+          { id: "cancelled-trip", type: "change", group: "更早", title: "行程已取消", copy: "发起人取消了北门 → XX 机场的行程，可返回大厅查看其他计划。", time: "11月28日", route: "/", unread: false, read: true, icon: "变" }
+        ],
+        chatRideStatus: "待同行者确认",
+        accountNotice: "",
+        chatMessages: [
+          { system: true, text: "同行申请已通过，行程群已开放。" },
+          { sender: "林清和", text: "我在东门便利店门口，穿深蓝色外套。" },
+          { sender: "沈禾", text: "我 10:55 到，带一个 24 寸箱子。" }
+        ]
+      };
+      const navReturnRoutes = { hall: "/", publish: "/trips/new", messages: "/messages", me: "/me" };
+      const pageStates = new Map();
+      const pageScrollPositions = new Map();
+      const bottomNav = document.getElementById("routeBottomNav");
+      const hallPage = document.getElementById("hallPage");
+      const detailPage = document.getElementById("detailPage");
+      const routePage = document.getElementById("routePage");
+      const detailScroll = document.getElementById("detailScroll");
+      const routeContent = document.getElementById("routeContent");
+      const routeTitle = document.getElementById("routeTitle");
+      const routeTopAction = document.getElementById("routeTopAction");
+      const toast = document.getElementById("toast");
+      const actionDialog = document.getElementById("actionDialog");
+      let currentTrip = trips[0];
+      let currentRoute = "/";
+      let toastTimer;
+      let priorRoute = "/";
+
+      const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+      const routeHash = (route) => `#${route.startsWith("/") ? route : `/${route}`}`;
+      const readRoute = () => {
+        const raw = location.hash.slice(1) || "/";
+        const queryIndex = raw.indexOf("?");
+        if (queryIndex < 0) return decodeURIComponent(raw);
+        return `${decodeURIComponent(raw.slice(0, queryIndex))}${raw.slice(queryIndex)}`;
+      };
+      const getTrip = (id) => trips.find((trip) => trip.id === id) || state.published.find((trip) => trip.id === id);
+      const availableTrips = () => [...trips.filter((trip) => trip.date === "tomorrow"), ...state.published];
+      const statusFor = (trip) => trip.recruiting === false ? "已停止招募" : trip.occupied >= (trip.capacity || 4) ? "已满员" : `还差 ${(trip.capacity || 4) - trip.occupied} 人`;
+
+      const showToast = (message) => {
+        toast.textContent = message;
+        toast.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { toast.hidden = true; }, 2800);
+      };
+
+      const navigate = (route, options = {}) => {
+        if (!route.startsWith("/")) route = `/${route}`;
+        saveCurrentDraft();
+        if (!state.sessionActive && requiresSession(route)) route = loginRouteFor(route);
+        if (route.split("?")[0] === "/help") priorRoute = currentRoute;
+        const target = routeHash(route);
+        if (options.replace) history.replaceState({ route, fromRoute: history.state?.fromRoute || "/" }, "", target);
+        else if (location.hash === target) renderRoute();
+        else history.pushState({ route, fromRoute: currentRoute }, "", target);
+        renderRoute();
+      };
+
+      const currentRouteFromHash = () => {
+        const hash = readRoute();
+        return hash.startsWith("/") ? hash : `/${hash}`;
+      };
+
+      const requiresSession = (route) => ["/me", "/admin"].includes(route.split("?")[0]) || /^\/trips\/[^/]+(?:\/(?:requests|chat|application))$/.test(route.split("?")[0]) || /^\/trips\/[^/]+\?join=1$/.test(route);
+      const loginRouteFor = (route) => `/login?returnTo=${encodeURIComponent(route)}`;
+      const returnToForLogin = (route) => {
+        const query = route.split("?")[1] || "";
+        const returnTo = new URLSearchParams(query).get("returnTo") || "/me";
+        const safeReturnTo = returnTo.startsWith("/") && !returnTo.startsWith("//") && returnTo.split("?")[0] !== "/login" ? returnTo : "/me";
+        if (["/trips/new", "/messages"].includes(safeReturnTo.split("?")[0])) return safeReturnTo;
+        return requiresSession(safeReturnTo) ? safeReturnTo : safeReturnTo === "/admin" && state.isAdmin ? "/admin" : "/me";
+      };
+
+      const saveCurrentScroll = () => {
+        if (!hallPage.hidden) pageScrollPositions.set("/", document.getElementById("hallScroll").scrollTop);
+        else if (!detailPage.hidden) pageScrollPositions.set(currentRoute, detailScroll.scrollTop);
+        else if (!routePage.hidden) pageScrollPositions.set(currentRoute, routeContent.scrollTop);
+      };
+
+      const syncNavigation = () => {
+        const route = currentRouteFromHash();
+        const isMainRoute = ["/", "/trips/new", "/messages", "/me"].includes(route.split("?")[0]);
+        const tab = navTabForRoute(route);
+        const contextualTab = tab || (route.endsWith("/requests") || route.endsWith("/chat") || route.endsWith("/application") || route.includes("?join=1") ? "hall" : route.split("?")[0] === "/help" ? "me" : null);
+        if (isMainRoute) state.activeTab = tab;
+        setNavState(isMainRoute ? tab : contextualTab);
+      };
+
+      const saveCurrentDraft = () => {
+        if (routePage.hidden) return;
+        if (currentRoute === "/trips/new" || currentRoute === "/trips/new?edit=1") {
+          const form = document.getElementById("publishForm");
+          if (form) state.publishDraft = [...form.elements].filter((field) => field.name).map((field) => [field.name, field.type === "checkbox" ? field.checked : field.value]);
+          return;
+        }
+        if (currentRoute.includes("?join=1")) {
+          const form = document.getElementById("joinForm");
+          if (form) state.joinDrafts[currentRoute] = [...form.elements].filter((field) => field.name).map((field) => [field.name, field.type === "checkbox" ? field.checked : field.value]);
+          return;
+        }
+        if (currentRoute.endsWith("/chat")) {
+          const field = document.querySelector('#chatForm [name="chatText"]');
+          if (field) state.chatDraft = field.value;
+          return;
+        }
+      };
+
+      const saveCurrentPageState = () => {
+        const surface = !hallPage.hidden ? document.getElementById("hallScroll") : !detailPage.hidden ? detailScroll : routeContent;
+        const key = currentRoute.split("?")[0] === "/trips/new" ? "/trips/new" : currentRoute;
+        pageStates.set(key, {
+          scrollTop: surface.scrollTop,
+          messageTab: state.messageTab,
+          myTab: state.myTab,
+          requestTab: state.requestTab,
+          filters: !hallPage.hidden ? [document.getElementById("dateFilter").value, document.getElementById("timeFilter").value, document.getElementById("meetupFilter").value, document.getElementById("destinationSearch").value] : null
+        });
+      };
+
+      const restoreHallFilters = () => {
+        const saved = pageStates.get("/");
+        if (!saved?.filters) return;
+        const [date, time, meetup, destination] = saved.filters;
+        document.getElementById("dateFilter").value = date;
+        document.getElementById("timeFilter").value = time;
+        document.getElementById("meetupFilter").value = meetup;
+        document.getElementById("destinationSearch").value = destination;
+      };
+
+      const restorePageState = (route, scrollFallback = 0) => {
+        const key = route.split("?")[0] === "/trips/new" ? "/trips/new" : route;
+        const saved = pageStates.get(key);
+        if (!saved) return scrollFallback;
+        if (!hallPage.hidden && saved.filters) {
+          const [date, time, meetup, destination] = saved.filters;
+          document.getElementById("dateFilter").value = date;
+          document.getElementById("timeFilter").value = time;
+          document.getElementById("meetupFilter").value = meetup;
+          document.getElementById("destinationSearch").value = destination;
+          renderTrips();
+        }
+        if (route.split("?")[0] === "/messages" && saved.messageTab) state.messageTab = saved.messageTab;
+        if (route.split("?")[0] === "/me" && saved.myTab) state.myTab = saved.myTab;
+        if (route.endsWith("/requests") && saved.requestTab) state.requestTab = saved.requestTab;
+        return saved.scrollTop;
+      };
+
+      const restoreFormDraft = (form, fields) => {
+        if (!form || !fields) return;
+        fields.forEach(([name, value]) => {
+          const field = form.elements.namedItem(name);
+          if (!field) return;
+          if (field.type === "checkbox") field.checked = value;
+          else field.value = value;
+        });
+      };
+
+      const navTabForRoute = (route) => {
+        const cleanRoute = route.split("?")[0];
+        if (cleanRoute === "/trips/new") return "publish";
+        if (cleanRoute === "/" || /^\/trips\/[^/]+(?:\/(?:requests|chat))?$/.test(cleanRoute) || /^\/trips\/[^/]+\?join=1$/.test(route)) return "hall";
+        if (cleanRoute === "/messages") return "messages";
+        if (["/me", "/login", "/admin", "/help"].includes(cleanRoute)) return "me";
+        return null;
+      };
+
+      const seatsMarkup = (trip) => {
+        const allMembers = [{ initial: trip.initial, role: "owner" }, ...trip.joined.map((person) => ({ initial: person.initial, role: "member" }))];
+        const filled = allMembers.map((person) => `<span class="seat-unit"><span class="seat-node ${person.role}">${escapeHTML(person.initial)}</span><span class="seat-link"></span></span>`).join("");
+        const capacity = trip.capacity || 4;
+        const open = Array.from({ length: Math.max(0, capacity - allMembers.length) }, () => `<span class="seat-unit"><span class="seat-node open">+</span><span class="seat-link"></span></span>`).join("");
+        return `<div class="seat-rail" role="img" aria-label="席位情况：已占 ${allMembers.length} 席，剩余 ${Math.max(0, capacity - allMembers.length)} 席">${filled}${open}</div>`;
+      };
+
+      const credentialMarkup = (trip, compact = false) => {
+        const remaining = Math.max(0, (trip.capacity || 4) - trip.occupied);
+        return `<button class="credential" type="button" data-route="/trips/${encodeURIComponent(trip.id)}" aria-label="查看${escapeHTML(trip.dateLabel)}${escapeHTML(trip.time)}，${escapeHTML(trip.meetup)}前往${escapeHTML(trip.destination)}，${escapeHTML(statusFor(trip))}">
+          <span class="credential-top"><span class="credential-meta">${escapeHTML(trip.serial)} · ${escapeHTML(trip.dateLabel)}</span><span class="status-tag ${remaining ? "warning" : "success"}">${escapeHTML(statusFor(trip))}</span></span>
+          <span class="time-window">${escapeHTML(trip.time)}</span>
+          <span class="trip-route">${escapeHTML(trip.meetup)} <span aria-hidden="true">→</span> ${escapeHTML(trip.destination)}</span>
+          <span class="trip-facts"><span>最晚 ${escapeHTML(trip.arrival)} 到达</span><span>${escapeHTML(trip.luggage)}</span><span>发起人 ${escapeHTML(trip.organizer)}</span></span>
+          ${compact ? "" : `<hr class="credential-rule"><span class="seat-caption"><span>同行席位</span><strong>已占 ${trip.occupied} 席 · 还差 ${remaining} 人</strong></span>${seatsMarkup(trip)}`}
+        </button>`;
+      };
+
+      const timeMatches = (trip, value) => value === "morning" ? trip.start < 720 : value === "noon" ? trip.start >= 720 && trip.start < 780 : value === "afternoon" ? trip.start >= 780 : true;
+      const renderTrips = () => {
+        const dateFilter = document.getElementById("dateFilter");
+        if (!dateFilter) return;
+        const timeFilter = document.getElementById("timeFilter");
+        const meetupFilter = document.getElementById("meetupFilter");
+        const destinationText = document.getElementById("destinationSearch")?.value.trim().toLocaleLowerCase() || "";
+        const filtered = [...trips, ...state.published].filter((trip) =>
+          trip.date === dateFilter.value &&
+          (!destinationText || `${trip.destination} ${trip.destinationDetail || ""}`.toLocaleLowerCase().includes(destinationText)) &&
+          timeMatches(trip, timeFilter.value) &&
+          (meetupFilter.value === "all" || trip.meetup === meetupFilter.value)
+        );
+        const list = document.getElementById("credentialList");
+        list.innerHTML = filtered.map((trip) => credentialMarkup(trip)).join("");
+        list.hidden = filtered.length === 0;
+        document.getElementById("emptyState").hidden = filtered.length !== 0;
+        document.getElementById("listEndnote").hidden = filtered.length === 0;
+        const day = dateFilter.value === "today" ? "今天" : "明天";
+        document.getElementById("resultsCount").innerHTML = `${day}符合条件的 <strong>${filtered.length}</strong> 条计划`;
+        document.querySelector(".page-title").textContent = dateFilter.value === "today" ? "今天，同路找同行" : "明天，同路找同行";
+      };
+
+      const fillDetail = (trip) => {
+        currentTrip = trip;
+        trip.status = statusFor(trip);
+        document.getElementById("detailDate").textContent = trip.dateLabel;
+        document.getElementById("detailTime").textContent = trip.time;
+        document.getElementById("timebandWindow").textContent = trip.time;
+        document.getElementById("timebandArrival").textContent = trip.arrival;
+        document.getElementById("arriveNote").textContent = `最晚 ${trip.arrival} 到达目的地`;
+        document.getElementById("routeMeetup").textContent = trip.meetup;
+        document.getElementById("routeDestination").textContent = trip.destination;
+        document.getElementById("meetupDescription").textContent = trip.description;
+        document.getElementById("factLuggage").textContent = trip.luggage;
+        document.getElementById("organizerName").textContent = trip.organizer;
+        document.getElementById("initiatedCount").textContent = trip.id === "trip-1" ? "3 次" : trip.id === "trip-2" ? "2 次" : "1 次";
+        document.getElementById("detailStatus").textContent = trip.status;
+        document.getElementById("detailStatus").className = `status-tag ${trip.occupied >= (trip.capacity || 4) ? "success" : "warning"}`;
+        const capacity = trip.capacity || 4;
+        document.querySelector(".detail-seat-wrap .seat-caption").innerHTML = `<strong>当前 ${trip.occupied} 位同行者</strong><span>开放 ${Math.max(0, capacity - trip.occupied)} 个席位</span>`;
+        const detailRail = document.querySelector(".detail-seat-wrap .seat-rail");
+        detailRail.outerHTML = seatsMarkup(trip);
+        document.querySelector(".members").innerHTML = [
+          `<div class="member-row"><span class="member-initial">${escapeHTML(trip.initial)}</span><span class="od-fill"><span class="member-name">${escapeHTML(trip.organizer)}</span><span class="member-role">发起人 · 校园邀请用户</span></span><span class="member-status">发起计划</span></div>`,
+          ...trip.joined.map((person) => `<div class="member-row"><span class="member-initial joined">${escapeHTML(person.initial)}</span><span class="od-fill"><span class="member-name">${escapeHTML(person.name)}</span><span class="member-role">已加入同行</span></span><span class="member-status">已通过</span></div>`)
+        ].join("");
+        document.querySelector(".seat-person-labels").innerHTML = Array.from({ length: capacity }, (_, index) => `<span>${index === 0 ? "发起人" : index < trip.occupied ? "已加入" : "可申请"}</span>`).join("");
+        document.querySelector(".seat-person-labels").style.gridTemplateColumns = `repeat(${capacity}, minmax(0, 1fr))`;
+        document.querySelector(".fact-grid .fact-cell:nth-child(2) .fact-value").textContent = `${trip.occupied} / ${capacity} 人`;
+        document.querySelector(".fact-grid .fact-cell:nth-child(3) .fact-value").textContent = trip.status;
+        document.getElementById("detailCapacityLabel").textContent = `最多 ${capacity} 位同行者`;
+        const apply = document.getElementById("applyButton");
+        const alreadyMember = state.sessionActive && ((trip.kind === "created" && (trip.account || trip.organizer) === state.applicant) || trip.joined.some((person) => (person.account || person.name) === state.applicant));
+        const hasSubmitted = state.submitted.some((item) => item.id === trip.id && item.account === state.applicant);
+        apply.disabled = trip.occupied >= capacity || trip.recruiting === false;
+        apply.textContent = trip.recruiting === false ? "已停止招募" : trip.occupied >= capacity ? "同行已满员" : hasSubmitted ? "等待发起人确认" : alreadyMember ? "查看行程" : "申请加入";
+        const secondary = document.getElementById("detailSecondaryAction");
+        if (state.sessionActive && trip.kind === "created" && (trip.account || trip.organizer) === state.applicant) {
+          secondary.hidden = false;
+          secondary.innerHTML = `<button class="secondary-button" type="button" data-route="/trips/${encodeURIComponent(trip.id)}/requests">管理申请</button><button class="inline-action" type="button" data-action="edit-trip">编辑计划</button>`;
+          apply.hidden = true;
+        } else if (alreadyMember) {
+          secondary.hidden = false;
+          secondary.innerHTML = `<button class="secondary-button" type="button" data-route="/trips/${encodeURIComponent(trip.id)}/chat">进入行程群</button>`;
+          apply.hidden = true;
+        } else {
+          secondary.hidden = true;
+          secondary.innerHTML = "";
+          apply.hidden = false;
+        }
+        document.querySelector(".dock-hint").textContent = trip.recruiting === false ? "发起人已停止招募，可以查看其他同行计划" : trip.occupied >= capacity ? "当前没有开放席位，可返回查看其他计划" : "发起人确认后，才会开放站内群聊";
+        detailScroll.scrollTop = 0;
+      };
+
+      const updateMessageBadge = () => {
+        const badge = document.getElementById("messagesNavBadge");
+        const unreadCount = state.notifications.filter((item) => (!item.account || item.account === state.applicant) && item.unread && !item.read).length;
+        badge.hidden = unreadCount === 0;
+        badge.textContent = unreadCount > 9 ? "9+" : String(unreadCount);
+        document.querySelector('[data-tab="messages"]').setAttribute("aria-label", unreadCount ? `消息，${unreadCount} 条未读` : "消息");
+        const settingsBadge = document.getElementById("settingsUnreadBadge");
+        if (settingsBadge) { settingsBadge.hidden = unreadCount === 0; settingsBadge.textContent = unreadCount > 9 ? "9+" : String(unreadCount); }
+      };
+
+      const markMessageRead = (id) => {
+        const item = state.notifications.find((notification) => notification.id === id);
+        if (item && (!item.account || item.account === state.applicant)) item.read = true;
+        updateMessageBadge();
+      };
+
+      const goToTab = (tab) => {
+        const route = navReturnRoutes[tab];
+        if (!route) return;
+        const activeRoute = currentRouteFromHash();
+        if (activeRoute === route || (tab === "publish" && activeRoute === "/trips/new?edit=1")) {
+          state.activeTab = tab;
+          setNavState(tab);
+          const scrollArea = !hallPage.hidden
+            ? document.getElementById("hallScroll")
+            : !detailPage.hidden ? detailScroll : routeContent;
+          scrollArea.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+        state.activeTab = tab;
+        if (!state.sessionActive && requiresSession(route)) {
+          navigate(loginRouteFor(route));
+          return;
+        }
+        navigate(route);
+      };
+
+      const setNavState = (tab) => {
+        document.querySelectorAll(".nav-item[data-tab]").forEach((button) => {
+          if (button.dataset.tab === tab) button.setAttribute("aria-current", "page");
+          else button.removeAttribute("aria-current");
+        });
+        bottomNav.dataset.activeTab = tab || "none";
+      };
+
+      const renderHall = () => {
+        hallPage.hidden = false;
+        detailPage.hidden = true;
+        routePage.hidden = true;
+        state.activeTab = "hall";
+        setNavState("hall");
+        renderTrips();
+      };
+
+      const renderDetail = (path) => {
+        const tripId = path.split("/")[2];
+        const trip = getTrip(decodeURIComponent(tripId || ""));
+        if (!trip) { navigate("/not-found", { replace: true }); return; }
+        hallPage.hidden = true;
+        detailPage.hidden = false;
+        routePage.hidden = true;
+        fillDetail(trip);
+        state.activeTab = "hall";
+        setNavState("hall");
+        updateMessageBadge();
+      };
+
+      const button = (label, route, cls = "secondary-button", extra = "") => {
+        const target = !state.sessionActive && requiresSession(route) ? loginRouteFor(route) : route;
+        return `<button class="${cls}" type="button" data-route="${escapeHTML(target)}" ${extra}>${escapeHTML(label)}</button>`;
+      };
+      const section = (title, content) => `<section class="route-section"><h2 class="route-heading">${title}</h2>${content}</section>`;
+      const boundary = `<div class="notice-block"><strong>平台服务范围：</strong>平台只负责同校同行撮合。出租车由参与者在第三方平台自行叫取，车费与乘车服务由第三方提供。</div>`;
+      const empty = (title, copy, action, route, cls = "primary-button") => `<div class="empty-route"><h2>${title}</h2><p>${copy}</p>${button(action, route, cls)}</div>`;
+      const tripSummary = (trip) => `<div class="chat-credential"><strong>${escapeHTML(trip.meetup)} → ${escapeHTML(trip.destination)}</strong><p>${escapeHTML(trip.dateLabel)} · ${escapeHTML(trip.time)} · 最晚 ${escapeHTML(trip.arrival)} 到达</p><p>${escapeHTML(trip.status)} · ${escapeHTML(trip.luggage)}</p></div>`;
+      const formField = (label, input, help = "") => `<div class="form-field"><label>${label}${input}</label>${help ? `<p class="form-help">${help}</p>` : ""}</div>`;
+      const demoPreviewNotice = (returnTo) => `<div class="notice-block" style="margin-bottom:14px"><strong>示例模式：</strong>当前显示本地虚构内容。${returnTo === "/trips/new" ? "正式服务提交计划" : "正式服务读取真实通知"}时仍需登录。 <button class="inline-action" type="button" data-route="${escapeHTML(loginRouteFor(returnTo))}">登录体验正式入口</button></div>`;
+
+      const pageMessages = () => {
+        const visibleRows = state.notifications.filter((item) => (!item.account || item.account === state.applicant) && (state.messageTab === "all" || (state.messageTab === "request" ? item.type === "request" : item.type !== "request")));
+        const groups = [...new Set(visibleRows.map((item) => item.group))];
+        const unreadCount = state.notifications.filter((item) => (!item.account || item.account === state.applicant) && item.unread && !item.read).length;
+        return `${state.sessionActive ? "" : demoPreviewNotice("/messages")}<p class="route-lead">申请提醒、同行变化和行程入口都在这里。</p>
+          <div class="message-summary"><p>需要你留意的同行动态</p><strong>${unreadCount} 条未读</strong></div>
+          <div class="segmented message-filter" aria-label="消息筛选"><button class="segment" data-message-tab="all" aria-pressed="${state.messageTab === "all"}">全部</button><button class="segment" data-message-tab="request" aria-pressed="${state.messageTab === "request"}">申请</button><button class="segment" data-message-tab="trip" aria-pressed="${state.messageTab === "trip"}">行程</button></div>
+          ${!visibleRows.length ? empty("还没有消息", "这个分类暂时没有通知。", "去同行大厅", "/", "secondary-button") : groups.map((group) => `<section class="route-section"><h2 class="message-group-label">${group}${group === "今天" && unreadCount ? ` · ${unreadCount} 条未读` : ""}</h2><div class="message-list">${visibleRows.filter((item) => item.group === group).map((item) => { const unread = item.unread && !item.read; return `<button class="message-item" type="button" data-message-id="${item.id}" data-route="${item.route}" aria-label="${item.title}，${item.time}${unread ? "，未读" : ""}"><span class="status-icon ${unread ? "unread" : ""}" aria-hidden="true">${item.icon}</span><span class="message-item-content"><span class="message-item-title">${item.title}</span><span class="message-item-copy">${item.copy}</span><span class="message-item-meta">${item.time}</span></span>${unread ? `<span class="unread-dot" aria-label="未读"></span>` : `<span></span>`}</button>`; }).join("")}</div></section>`).join("")}`;
+      };
+
+      const pageMe = () => {
+        const owned = [...state.published.filter((trip) => (trip.account || trip.organizer) === state.applicant), ...trips.filter((trip) => trip.kind === "created" && (trip.account || trip.organizer) === state.applicant)];
+        const joined = [...new Map([...trips.filter((trip) => trip.kind === "joined" && trip.joined.some((person) => (person.account || person.name) === state.applicant)), ...state.submitted.filter((item) => item.account === state.applicant).map((item) => getTrip(item.id)).filter(Boolean)].map((trip) => [trip.id, trip])).values()];
+        const list = state.myTab === "created" ? owned : joined;
+        const myTrips = list.length ? `<div class="my-trip-list">${list.map((trip) => {
+          const application = trip.applications?.filter((item) => item.account === state.applicant).at(-1);
+          const pending = state.submitted.some((item) => item.id === trip.id && item.account === state.applicant) && application?.status !== "accepted" && application?.status !== "rejected";
+          const mainAction = trip.kind === "created" && (trip.account || trip.organizer) === state.applicant
+            ? button("管理申请", `/trips/${trip.id}/requests`, "inline-action")
+            : application?.status === "accepted" || trip.joined.some((person) => (person.account || person.name) === state.applicant)
+              ? button("进入行程群", `/trips/${trip.id}/chat`, "inline-action")
+              : button(application?.status === "rejected" ? "查看结果" : "查看申请", `/trips/${trip.id}/application`, "inline-action");
+          const hasPending = trip.applications?.some((application) => application.status === "pending");
+          const secondaryAction = trip.kind === "created" && (trip.account || trip.organizer) === state.applicant
+            ? hasPending ? `<button class="inline-action danger" type="button" data-action="stop-recruiting" data-trip-id="${escapeHTML(trip.id)}">停止招募</button>` : button("行程详情", `/trips/${trip.id}`, "inline-action")
+            : trip.joined.some((person) => (person.account || person.name) === state.applicant)
+              ? ""
+              : "";
+          return `<article class="my-trip"><div>${credentialMarkup(trip, true)}</div><div class="my-trip-actions">${mainAction}${secondaryAction}</div></article>`;
+        }).join("")}</div>` : empty(state.myTab === "created" ? "还没有发布计划" : "还没有加入同行", state.myTab === "created" ? "写清路线与出发时间，让同校同学找到你的计划。" : "从同行大厅找到合适的计划，提交申请后在这里查看进度。", state.myTab === "created" ? "发布计划" : "去同行大厅", state.myTab === "created" ? "/trips/new" : "/");
+        const settings = `<div class="setting-list">
+          <button class="setting-row" type="button" data-route="/messages"><span>消息中心 <strong class="settings-badge" id="settingsUnreadBadge" hidden></strong><small>申请提醒与行程变化</small></span></button>
+          <button class="setting-row" type="button" data-route="/help"><span>帮助与安全<small>出行边界、举报与求助方式</small></span></button>
+          <button class="setting-row" type="button" data-action="export"><span>个人信息导出<small>查看可导出的示例数据说明</small></span></button>
+          <button class="setting-row" type="button" data-action="privacy"><span>隐私政策<small>本地演示，不收集或上传数据</small></span></button>
+          <button class="setting-row" type="button" data-action="delete-account"><span>删除账号<small>演示确认流程，不会删除真实账户</small></span></button>
+          <button class="setting-row" type="button" data-action="logout"><span>退出登录<small>返回示例体验入口</small></span></button>
+          ${state.isAdmin ? `<button class="setting-row" type="button" data-route="/admin"><span>管理后台<small>管理员示例入口 · 模拟数据</small></span></button>` : ""}
+        </div>`;
+        return `<div class="profile-band"><span class="profile-initial">${escapeHTML(state.initials)}</span><span class="od-fill"><span class="member-name">${escapeHTML(state.applicant)}</span><span class="profile-meta">校园邀请用户 <span aria-hidden="true">·</span> 示例账号</span></span><span class="status-tag success">体验中</span></div>
+          <div class="my-overview" aria-label="我的同行概况"><div class="my-overview-item"><strong>${owned.length}</strong><span>我发布的计划</span></div><div class="my-overview-item"><strong>${joined.length}</strong><span>我加入的同行</span></div></div>
+          <section class="route-section"><div class="my-list-heading"><h2 class="route-heading">我的行程</h2><span>本地示例记录</span></div><div class="segmented my-tabs" aria-label="我的行程分类"><button class="segment" data-my-tab="created" aria-pressed="${state.myTab === "created"}">我发布的 <span class="tab-count">${owned.length}</span></button><button class="segment" data-my-tab="joined" aria-pressed="${state.myTab === "joined"}">我加入的 <span class="tab-count">${joined.length}</span></button></div><div style="margin-top:12px">${myTrips}</div></section>
+          <h2 class="setting-heading">账号与帮助</h2>${settings}`;
+      };
+
+      const pageNewTrip = () => `${state.sessionActive ? "" : demoPreviewNotice("/trips/new")}<div class="publish-intro"><p class="route-lead">把路线与时间写清楚，让同校同学快速判断是否合适。</p><div class="publish-progress"><span>发布信息</span><strong id="publishProgressLabel">已填写 0 / 5 项</strong></div><div class="publish-progress-track" aria-hidden="true"><div class="publish-progress-fill" id="publishProgressFill"></div></div></div>
+        <form id="publishForm" novalidate>
+          <section class="form-section" data-publish-section="route"><h2><span class="form-step">1</span>路线</h2>
+          ${formField("校园集合点", `<select id="publishMeetup" name="meetup" required><option value="">请选择校园集合点</option><option>东门</option><option>北门</option><option>南门</option><option>其他校内地点</option></select>`, "集合点以文字确认，不使用地图定位。")}
+            <div class="form-field"><label for="publishDestination">目的地</label><input id="publishDestination" name="destination" type="text" autocomplete="off" maxlength="80" placeholder="可输入任意地点" required><p class="form-help">可手动输入任意地点；建议仅用于补全文字，不限制发布范围。</p><div id="publishSuggestions"></div></div>
+            ${formField("具体位置（可选）", `<input id="publishDestinationDetail" name="destinationDetail" type="text" maxlength="60" placeholder="院区、楼层或入口等，最多 60 字">`)}
+            ${formField("集合补充说明", `<input id="publishMeetupNote" name="meetupNote" type="text" maxlength="80" placeholder="例如：便利店门口">`)}
+          </section>
+          <section class="form-section" data-publish-section="time"><h2><span class="form-step">2</span>时间</h2>
+            ${formField("出发日期", `<select name="date"><option value="tomorrow">明天 · 12月1日</option><option value="today">今天 · 11月30日</option><option value="day-after">后天 · 12月2日</option></select>`)}
+            ${formField("出发时间窗", `<select name="time"><option value="11:00—11:30">11:00—11:30</option><option value="12:10—12:40">12:10—12:40</option><option value="13:00—13:30">13:00—13:30</option><option value="14:00—14:30">14:00—14:30</option><option value="自定义">自定义时间窗（演示）</option></select>`)}
+            ${formField("最晚到达时间", `<input name="arrival" type="time" value="11:50" required>`)}
+          </section>
+          <section class="form-section" data-publish-section="conditions"><h2><span class="form-step">3</span>同行条件</h2>
+            ${formField("计划总人数", `<select name="capacity"><option value="2">2 人</option><option value="3">3 人</option><option value="4" selected>4 人</option></select>`, "包含发起人；仅个人同行者共同叫车。")}
+            ${formField("行李等级", `<select name="luggage"><option>普通行李</option><option>大件较多</option><option>无行李</option></select>`)}
+            ${formField("预计车费（可选）", `<input name="fare" inputmode="decimal" type="number" min="0" placeholder="不填写也可以">`, "仅作同行者参考；平台不定价、不收款。")}
+          </section>
+          <section class="form-section" data-publish-section="note"><h2><span class="form-step">4</span>说明</h2>
+            ${formField("同行说明", `<textarea name="note" maxlength="200" placeholder="补充出发安排，最多 200 字"></textarea>`)}
+          </section>
+          <section class="form-section" data-publish-section="confirm"><h2><span class="form-step">5</span>确认发布</h2>
+            <label class="plain-row" style="margin-top:14px;align-items:flex-start"><input type="checkbox" name="confirm" required style="width:20px;min-height:20px;margin:2px 0 0"><span class="plain-row-main"><span class="plain-row-title">确认行程信息真实</span><span class="plain-row-copy">我会和同行者自行确认集合与第三方叫车安排。</span></span></label>
+            <div style="margin-top:12px">${boundary}</div>
+            <div id="publishFeedback" aria-live="polite" style="margin-top:12px"></div>
+          </section>
+          <div class="publish-submit-wrap"><button class="primary-button" type="submit">${state.editingTrip ? "保存修改" : "发布计划"}</button></div>
+        </form>`;
+
+      const updatePublishProgress = () => {
+        const form = document.getElementById("publishForm");
+        if (!form) return;
+        const sections = [...form.querySelectorAll("[data-publish-section]")];
+        const complete = sections.filter((section) => {
+          if (section.dataset.publishSection === "route") return Boolean(form.elements.meetup.value && form.elements.destination.value.trim());
+          if (section.dataset.publishSection === "time") return Boolean(form.elements.date.value && form.elements.time.value && form.elements.arrival.value);
+          if (section.dataset.publishSection === "conditions") return Boolean(form.elements.capacity.value && form.elements.luggage.value);
+          if (section.dataset.publishSection === "note") return Boolean(form.elements.note.value.trim());
+          if (section.dataset.publishSection === "confirm") return form.elements.confirm.checked;
+          return false;
+        }).length;
+        const label = document.getElementById("publishProgressLabel");
+        const fill = document.getElementById("publishProgressFill");
+        if (label) label.textContent = `已填写 ${complete} / ${sections.length} 项`;
+        if (fill) fill.style.width = `${(complete / sections.length) * 100}%`;
+      };
+
+      const pageJoin = (trip) => {
+        const isMember = (trip.kind === "created" && (trip.account || trip.organizer) === state.applicant) || trip.joined.some((person) => (person.account || person.name) === state.applicant);
+        const isSubmitted = state.submitted.some((item) => item.id === trip.id && item.account === state.applicant);
+        return `<p class="route-lead">提交有上下文的同行申请；发起人确认前不会开放群聊。</p>
+        ${isMember ? `<div class="notice-block warning">你已是这趟同行的有效成员，无需重复申请。可以返回行程详情查看下一步。</div>${button("返回行程详情", `/trips/${trip.id}`, "secondary-button")}` : ""}
+        ${isSubmitted ? `<div class="notice-block warning">申请已提交，正在等待发起人确认。确认通过后才能进入行程群。</div>${button("查看我的申请", `/trips/${trip.id}/application`, "secondary-button")}` : ""}
+        ${tripSummary(trip)}
+        <form id="joinForm" ${isMember || isSubmitted ? "hidden" : ""}>
+          ${formField("姓名", `<input name="applicantName" type="text" value="${escapeHTML(state.applicant)}" maxlength="20" required>`)}
+          ${formField("给发起人留言", `<textarea name="joinNote" maxlength="80" placeholder="介绍你的到达安排，不要填写联系方式" required></textarea>`, "最多 80 字，请勿留下手机号或社交账号。")}
+          <label class="plain-row" style="margin-top:14px;align-items:flex-start"><input type="checkbox" name="arrivalConfirm" required style="width:20px;min-height:20px;margin:2px 0 0"><span class="plain-row-main"><span class="plain-row-title">我可以最晚 ${escapeHTML(trip.arrival)} 到达</span><span class="plain-row-copy">请按自己的实际情况确认。</span></span></label>
+          <div style="margin-top:14px">${boundary}</div><div id="joinFeedback" aria-live="polite" style="margin-top:12px"></div>
+          <button class="primary-button" type="submit" style="width:100%;margin-top:18px" ${trip.occupied >= (trip.capacity || 4) || trip.recruiting === false ? "disabled" : ""}>${trip.recruiting === false ? "已停止招募" : trip.occupied >= (trip.capacity || 4) ? "同行已满员" : "提交申请"}</button>
+        </form>`;
+      };
+
+      const pageRequests = (trip) => {
+        const pending = trip.applications.filter((item) => item.status === "pending");
+        const accepted = trip.applications.filter((item) => item.status === "accepted");
+        const shown = state.requestTab === "accepted" ? accepted : pending;
+        const rows = shown.map((item) => { const index = trip.applications.filter((application) => application.status === "pending").indexOf(item); return `<article class="plain-row" style="display:block"><div class="od-row"><span class="member-initial">${escapeHTML(item.initial)}</span><span class="od-fill"><span class="member-name">${escapeHTML(item.name)}</span><span class="member-role">校园邀请用户 · ${escapeHTML(item.time)}</span></span><span class="status-tag ${item.status === "accepted" ? "success" : "warning"}">${item.status === "accepted" ? "已通过" : "待处理"}</span></div><p class="plain-row-copy">${escapeHTML(item.note)}</p>${item.status === "pending" ? `<div class="request-actions"><button class="primary-button" type="button" data-action="accept" data-index="${index}">接受申请</button><button class="inline-action danger" type="button" data-action="reject" data-index="${index}">拒绝</button></div>` : button("进入行程群", `/trips/${trip.id}/chat`, "secondary-button")}</article>`; }).join("");
+        return `<p class="route-lead">查看申请留言并核对剩余席位。接受后才会开放行程群。</p>${tripSummary(trip)}
+          <div class="segmented" style="margin-top:16px"><button class="segment" data-request-tab="pending" aria-pressed="${state.requestTab !== "accepted"}">待处理 <span class="tab-count">${pending.length}</span></button><button class="segment" data-request-tab="accepted" aria-pressed="${state.requestTab === "accepted"}">已通过 <span class="tab-count">${accepted.length}</span></button></div>
+          <section class="route-section"><h2 class="route-heading">${state.requestTab === "accepted" ? "已通过的同行者" : "待确认申请"}</h2>${shown.length ? `<div class="plain-list">${rows}</div>` : empty(state.requestTab === "accepted" ? "还没有已通过的申请" : "还没有新的申请", "新的申请会显示在这里。", "返回行程", `/trips/${trip.id}`)}</section><div id="requestFeedback" aria-live="polite"></div>`;
+      };
+
+      const pageChat = (trip) => `<p class="route-lead">仅对发起人和已通过成员开放。请在群内确认集合安排，不分享精确位置或私人联系方式。</p>
+        <div class="chat-credential"><strong>${escapeHTML(trip.meetup)} → ${escapeHTML(trip.destination)}</strong><p>${escapeHTML(trip.dateLabel)} · ${escapeHTML(trip.time)} · 最晚 ${escapeHTML(trip.arrival)} 到达</p><p>${trip.occupied} 位有效同行者 · 同行码仅在正式服务的授权群内显示</p></div>
+        <div class="ride-status"><span><strong>同行叫车进度</strong><small>${escapeHTML(state.chatRideStatus)}</small></span><button class="inline-action" type="button" data-action="toggle-ride-status">${state.chatRideStatus === "待同行者确认" ? "标记已自行叫车" : "恢复待确认"}</button></div>
+        <div class="notice-block" style="margin-top:10px">叫车由同行者在第三方平台自行完成。本原型不连接叫车服务，不展示车辆、车牌、手机号或精确定位。</div>
+        <div style="margin-top:10px">${button("帮助与安全", "/help", "secondary-button")}</div>
+        <div class="chat-thread" id="chatThread"><div class="chat-date">今天 · 示例消息</div>${state.chatMessages.map((message) => message.system ? `<div class="chat-system">${escapeHTML(message.text)}</div>` : `<div class="chat-message ${message.mine ? "mine" : ""}"><span class="chat-sender">${escapeHTML(message.sender)}</span>${escapeHTML(message.text)}</div>`).join("")}</div>
+        <form class="chat-compose" id="chatForm"><textarea name="chatText" aria-label="输入消息" maxlength="200" placeholder="发送行程相关消息"></textarea><button class="primary-button" type="submit" aria-label="发送消息">发送</button></form>`;
+
+      const pageLogin = () => `<p class="route-lead">同校同行 · 自行叫车</p><div class="notice-block">当前为本地示例原型。不会发送验证码或验证真实账号；校园邀请码也仅作界面演示。</div>
+        <div class="login-stepper" aria-label="登录步骤"><span class="${state.loginStep === "credentials" ? "current" : "complete"}"><b>1</b><span>手机验证</span></span><i></i><span class="${state.loginStep === "invite" ? "current" : ""}"><b>2</b><span>校园邀请</span></span></div>
+        <form id="loginForm" style="margin-top:20px">
+          ${state.loginStep === "credentials" ? `${formField("手机号", `<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="用于登录和安全通知" aria-describedby="phoneHelp">`, "手机号仅用于登录与安全通知，不向其他同学展示。")}
+            <div class="od-row" style="margin-top:8px"><button class="secondary-button" type="button" data-action="send-code">获取验证码</button><span class="form-help">示例不会实际发送短信</span></div>
+            ${formField("短信验证码", `<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="输入任意 6 位示例码">`)}
+            <button class="primary-button" type="submit" style="width:100%;margin-top:18px">继续</button>` : `${formField("校园邀请码", `<input name="invite" type="text" maxlength="32" placeholder="由校园试点管理员发放">`, "校园邀请用户不等于正式学籍实名认证。")}
+            <button class="primary-button" type="submit" style="width:100%;margin-top:18px">完成示例登录</button><button class="inline-action" type="button" data-action="login-back">返回手机号验证</button>`}
+        </form><button class="inline-action" type="button" data-action="demo-login" style="display:block;margin-top:10px">体验发起人示例</button><button class="inline-action" type="button" data-action="traveler-preview" style="display:block">体验同行者示例</button><button class="inline-action" type="button" data-route="/" style="display:block">返回同行大厅</button><button class="inline-action" type="button" data-action="admin-preview" style="display:block">体验管理员演示入口</button>
+        <div style="margin-top:22px">${boundary}</div>`;
+
+      const pageHelp = () => `<p class="route-lead">先保证自身安全；平台仅提供同校同行信息撮合，不提供出租车、支付或救援服务。</p>
+        ${section("遇到紧急危险", `<div class="notice-block warning">如有即时危险，请优先前往安全的公共场所，并联系当地紧急服务。以下按钮调用设备拨号。</div><div class="plain-list" style="margin-top:10px"><a class="plain-row" href="tel:110" style="color:inherit;text-decoration:none"><span class="plain-row-main"><span class="plain-row-title">拨打 110</span><span class="plain-row-copy">紧急报警电话</span></span><span class="inline-action">拨号</span></a><a class="plain-row" href="tel:120" style="color:inherit;text-decoration:none"><span class="plain-row-main"><span class="plain-row-title">拨打 120</span><span class="plain-row-copy">医疗急救电话</span></span><span class="inline-action">拨号</span></a><div class="plain-row"><span class="plain-row-main"><span class="plain-row-title">校园保卫处</span><span class="plain-row-copy">请使用学校官方公布的联系方式；此演示不编造校方号码。</span></span></div></div>`)}
+        ${section("行程中遇到问题", `<div class="plain-list"><div class="plain-row"><span class="plain-row-main"><span class="plain-row-title">行程信息不一致</span><span class="plain-row-copy">先在站内核对发起人、目的地和约定时间；不要向陌生人公开个人联系方式。</span></span></div><div class="plain-row"><span class="plain-row-main"><span class="plain-row-title">骚扰、爽约或不当收费</span><span class="plain-row-copy">平台不提供运输、定价或支付服务。请保留必要信息，并按需联系当地部门。</span></span></div></div>`)}
+        ${section("隐私与举报", `<div class="plain-list"><button class="setting-row" type="button" data-action="report"><span>提交举报<small>选择类别并填写必要说明</small></span></button><button class="setting-row" type="button" data-action="block"><span>拉黑用户<small>演示流程，不联系真实账号</small></span></button><button class="setting-row" type="button" data-route="/me"><span>个人信息导出与账号删除<small>在“我的”页面查看数据权利入口</small></span></button></div>`)}
+        ${section("使用规则", `<div class="notice-block">校园邀请用户不是正式学籍实名认证。平台不撮合私人车主载客，也不展示其他同学的手机号或社交账号。参与者自行确认行程与第三方叫车安排。</div>`)}
+        ${button("返回同行大厅", "/", "secondary-button")}`;
+
+      const pageAdmin = () => {
+        const tabs = ["reports", "invites", "places", "accounts"];
+        const names = { reports: "举报", invites: "邀请码", places: "地点建议", accounts: "账号" };
+        let content = "";
+        if (state.adminTab === "reports") content = `<div class="plain-list"><article class="plain-row"><span class="status-tag error">需查看</span><span class="plain-row-main"><span class="plain-row-title">行程沟通举报</span><span class="plain-row-copy">对象摘要：同行计划 02 · 类型：不当沟通</span><span class="plain-row-meta">今天 09:40 · 示例队列</span></span><button class="inline-action" type="button" data-action="review-report">处理</button></article><div class="notice-block">审核只呈现必要摘要；不提供全量聊天搜索。所有记录均为合成示例。</div></div>`;
+        if (state.adminTab === "invites") content = `<p class="route-lead">邀请码由校园试点管理员发放。明文只在创建时展示一次；本地演示不会生成真实凭证。</p><button class="primary-button" type="button" data-action="create-invite">创建示例邀请码</button><div id="inviteOutput" style="margin-top:12px"></div><div class="plain-list" style="margin-top:14px"><div class="plain-row"><span class="plain-row-main"><span class="plain-row-title">已使用示例 · 停用</span><span class="plain-row-copy">使用次数 8 · 状态：停用</span></span></div></div>`;
+        if (state.adminTab === "places") content = `<p class="route-lead">地点建议只加速输入，不限制用户自由输入。</p><div class="plain-list">${suggestions.map((place) => `<div class="plain-row"><span class="plain-row-main"><span class="plain-row-title">${escapeHTML(place.name)}</span><span class="plain-row-copy">${escapeHTML(place.meta)} · 别名：${escapeHTML(place.alias)}</span></span><button class="inline-action" type="button" data-action="toggle-place" data-place="${escapeHTML(place.name)}">${place.saved ? "已收录" : "加入建议"}</button></div>`).join("")}</div>`;
+        if (state.adminTab === "accounts") content = `<div class="notice-block">仅查看必要审计摘要。此演示不连接账号系统，也不提供全量聊天搜索。</div><div class="plain-list" style="margin-top:12px"><div class="plain-row"><span class="plain-row-main"><span class="plain-row-title">林清和 · 示例账号</span><span class="plain-row-copy">校园邀请用户 · 状态正常</span></span><button class="inline-action danger" type="button" data-action="toggle-account">暂停</button></div><div class="plain-row"><span class="plain-row-main"><span class="plain-row-title">周同学 · 当前体验账号</span><span class="plain-row-copy">本地演示身份 · 不存在真实账号操作</span></span><span class="status-tag success">正常</span></div></div>`;
+        return `<p class="route-lead">管理后台示例 · 学校信息与处理记录均为虚构。正式版本应仅对授权管理员开放。</p><div class="segmented admin-tabs">${tabs.map((tab) => `<button class="segment" data-admin-tab="${tab}" aria-pressed="${state.adminTab === tab}">${names[tab]}</button>`).join("")}</div>${content}`;
+      };
+
+      const pageNotFound = () => `<div class="empty-route"><h2>页面不存在或已结束</h2><p>该行程可能已失效，或链接地址不正确。不会显示其他成员的私人信息。</p>${button("返回同行大厅", "/", "primary-button")}</div>`;
+
+      const pageApplicationStatus = (trip) => {
+        const application = trip.applications.filter((item) => item.account === state.applicant).at(-1);
+        const notification = state.notifications.find((item) => item.id === `application-result-${trip.id}-${encodeURIComponent(state.applicant)}`);
+        const accepted = application?.status === "accepted" || trip.joined.some((person) => (person.account || person.name) === state.applicant) || notification?.title === "申请已通过，可以进入行程群";
+        const rejected = !accepted && (application?.status === "rejected" || notification?.title === "申请未通过");
+        const withdrawn = application?.status === "withdrawn" || notification?.title === "申请已撤回";
+        const heading = accepted ? "申请已通过" : rejected ? "申请未通过" : withdrawn ? "申请已撤回" : "申请已提交";
+        const copy = accepted ? "发起人已确认加入。你现在可以进入行程群，继续核对集合安排。" : rejected ? "发起人未接受这次申请。可以返回大厅查看其他同行计划。" : withdrawn ? "这次申请已撤回，不会占用同行席位；你仍可返回查看当前计划。" : "只有发起人确认后，才会开放站内群聊。你可以在“我的”查看申请进度。";
+        const actions = accepted ? `${button("进入行程群", `/trips/${trip.id}/chat`, "primary-button")}${button("返回行程详情", `/trips/${trip.id}`, "secondary-button")}` : withdrawn ? `${button("重新申请", `/trips/${trip.id}`, "primary-button")}${button("返回同行大厅", "/", "secondary-button")}` : `${!rejected ? `<button class="secondary-button" type="button" data-action="withdraw-application" data-trip-id="${escapeHTML(trip.id)}">撤回申请</button>` : ""}${button("返回行程详情", `/trips/${trip.id}`, "primary-button")}${button("去消息中心", "/messages", "secondary-button")}`;
+        return `<div class="application-status"><span class="status-icon ${accepted ? "" : "unread"}" aria-hidden="true">${accepted ? "✓" : rejected ? "—" : "申"}</span><h2>${heading}</h2><p>${copy}</p>${tripSummary(trip)}<div class="plain-list" style="margin-top:16px">${actions}</div></div>`;
+      };
+
+      const routeConfig = (path) => {
+        const cleanPath = path.split("?")[0];
+        if (cleanPath === "/trips/new") return { title: "发布同行", tab: "publish", html: pageNewTrip(), action: null };
+        if (cleanPath === "/messages") return { title: "消息", tab: "messages", html: pageMessages(), action: "全部已读" };
+        if (cleanPath === "/me") return { title: "我的", tab: "me", html: pageMe(), action: null };
+        if (cleanPath === "/login") return { title: "登录与校园邀请", tab: "me", html: pageLogin(), action: null };
+        if (cleanPath === "/help") return { title: "帮助与安全", tab: "me", html: pageHelp(), action: null };
+        if (cleanPath === "/admin") return { title: "校园管理", tab: "me", html: state.isAdmin ? pageAdmin() : `<div class="notice-block">只有授权管理员可以访问管理后台。此演示账号没有管理员权限。</div>${button("返回我的", "/me", "primary-button")}`, action: null };
+        if (cleanPath === "/not-found") return { title: "页面不存在", tab: null, html: pageNotFound(), action: null };
+        if (cleanPath === "/forbidden") return { title: "暂时无法访问", tab: "hall", html: `<div class="notice-block">只有发起人和已通过成员可以进入这里。为保护隐私，此页面不显示行程成员信息。</div>${button("返回同行大厅", "/", "primary-button")}`, action: null };
+        const applicationMatch = cleanPath.match(/^\/trips\/([^/]+)\/application$/);
+        if (applicationMatch) {
+          const trip = getTrip(decodeURIComponent(applicationMatch[1]));
+          if (!trip) return { title: "页面不存在", tab: null, html: pageNotFound(), action: null };
+          const hasApplication = trip.applications.some((item) => item.account === state.applicant) || state.submitted.some((item) => item.id === trip.id && item.account === state.applicant);
+          return hasApplication
+            ? { title: "申请进度", tab: "hall", html: pageApplicationStatus(trip), action: null }
+            : { title: "暂时无法访问", tab: "hall", html: `<div class="notice-block">找不到当前体验账号的申请记录。你可以返回行程详情查看公开信息。</div>${button("返回行程", `/trips/${trip.id}`, "primary-button")}`, action: null };
+        }
+        const requestMatch = cleanPath.match(/^\/trips\/([^/]+)\/requests$/);
+        if (requestMatch) {
+          const trip = getTrip(decodeURIComponent(requestMatch[1]));
+          if (!trip) return { title: "页面不存在", tab: null, html: pageNotFound(), action: null };
+          const isOrganizer = state.sessionActive && trip.kind === "created" && (trip.account || trip.organizer) === state.applicant;
+          return isOrganizer
+            ? { title: "申请审批", tab: "hall", html: pageRequests(trip), action: null }
+            : { title: "暂时无法访问", tab: "hall", html: `<div class="notice-block">只有这条计划的发起人可以查看申请。为保护隐私，此页面不显示申请人信息。</div>${button("返回行程", `/trips/${trip.id}`, "primary-button")}`, action: null };
+        }
+        const chatMatch = cleanPath.match(/^\/trips\/([^/]+)\/chat$/);
+        if (chatMatch) {
+          const trip = getTrip(decodeURIComponent(chatMatch[1]));
+          if (!trip) return { title: "页面不存在", tab: null, html: pageNotFound(), action: null };
+          const isMember = state.sessionActive && ((trip.kind === "created" && (trip.account || trip.organizer) === state.applicant) || trip.joined.some((person) => (person.account || person.name) === state.applicant));
+          return isMember ? { title: "行程群", tab: "hall", html: pageChat(trip), action: null } : { title: "暂时无法访问", tab: "hall", html: `<div class="notice-block">只有发起人和已通过成员可以进入这里。此示例行程尚未批准当前体验用户。</div>${button("返回行程", `/trips/${trip.id}`, "primary-button")}`, action: null };
+        }
+        const joinMatch = path.match(/^\/trips\/([^/]+)\?join=1$/);
+        if (joinMatch) {
+          const trip = getTrip(decodeURIComponent(joinMatch[1]));
+          return trip ? { title: "申请加入", tab: "hall", html: pageJoin(trip), action: null } : { title: "页面不存在", tab: null, html: pageNotFound(), action: null };
+        }
+        return null;
+      };
+
+      const closeJoinSheet = () => {
+        if (!currentRoute.includes("?join=1")) return false;
+        navigate(currentRoute.split("?")[0], { replace: true });
+        return true;
+      };
+
+      const renderRoute = () => {
+        saveCurrentScroll();
+        saveCurrentPageState();
+        const previousRoute = currentRoute;
+        currentRoute = currentRouteFromHash();
+        if (currentRoute.split("?")[0] === "/login" && previousRoute.split("?")[0] !== "/login") state.loginStep = "credentials";
+        if (!state.sessionActive && requiresSession(currentRoute)) {
+          navigate(loginRouteFor(currentRoute), { replace: true });
+          return;
+        }
+        if (currentRoute.split("?")[0] !== "/trips/new" && state.editingTrip) state.editingTrip = null;
+        if (currentRoute.split("?")[0] === "/" || currentRoute === "") {
+          restoreHallFilters();
+          renderHall();
+          document.getElementById("hallScroll").scrollTop = restorePageState("/", pageScrollPositions.get("/") || 0);
+          updateMessageBadge();
+          return;
+        }
+        if (/^\/trips\/(?!new$)[^/]+$/.test(currentRoute.split("?")[0]) && !currentRoute.includes("?join=1")) {
+          renderDetail(currentRoute);
+          detailScroll.scrollTop = pageScrollPositions.get(currentRoute) || 0;
+          updateMessageBadge();
+          return;
+        }
+        const routeStateKey = currentRoute.split("?")[0] === "/trips/new" ? "/trips/new" : currentRoute;
+        const savedPageState = pageStates.get(routeStateKey);
+        if (savedPageState) {
+          if (currentRoute === "/messages") state.messageTab = savedPageState.messageTab || state.messageTab;
+          if (currentRoute === "/me") state.myTab = savedPageState.myTab || state.myTab;
+          if (currentRoute.endsWith("/requests")) state.requestTab = savedPageState.requestTab || state.requestTab;
+        }
+        if (currentRoute.split("?")[0] === "/messages") state.messageTab = savedPageState?.messageTab || state.messageTab;
+        if (currentRoute.split("?")[0] === "/me") state.myTab = savedPageState?.myTab || state.myTab;
+        if (currentRoute.endsWith("/requests")) state.requestTab = savedPageState?.requestTab || state.requestTab;
+        const config = routeConfig(currentRoute);
+        if (!config) {
+          const unavailableRequest = currentRoute.match(/^\/trips\/([^/]+)\/requests$/);
+          if (unavailableRequest && !getTrip(decodeURIComponent(unavailableRequest[1]))) { navigate("/not-found", { replace: true }); return; }
+          navigate("/not-found", { replace: true });
+          return;
+        }
+        hallPage.hidden = true;
+        detailPage.hidden = true;
+        routePage.hidden = false;
+        routeTitle.textContent = config.title;
+        routeContent.innerHTML = config.html;
+        if (currentRoute.split("?")[0] === "/trips/new" && state.editingTrip) {
+          const form = document.getElementById("publishForm");
+          const trip = state.editingTrip;
+          if (form) {
+            form.elements.meetup.value = trip.meetup;
+            form.elements.destination.value = trip.destination;
+            form.elements.destinationDetail.value = trip.destinationDetail || "";
+            form.elements.meetupNote.value = trip.description;
+            form.elements.date.value = trip.date;
+            form.elements.time.value = trip.time;
+            form.elements.arrival.value = trip.arrival;
+            form.elements.luggage.value = trip.luggage;
+            form.elements.note.value = trip.note || "";
+            form.elements.capacity.value = String(trip.capacity || 4);
+            routeTitle.textContent = "编辑计划";
+          }
+        } else if (currentRoute.split("?")[0] === "/trips/new") {
+          restoreFormDraft(document.getElementById("publishForm"), state.publishDraft);
+        }
+        if (currentRoute.split("?")[0] === "/trips/new") updatePublishProgress();
+        if (currentRoute.includes("?join=1")) restoreFormDraft(document.getElementById("joinForm"), state.joinDrafts[currentRoute]);
+        if (currentRoute.endsWith("/chat")) restoreFormDraft(document.getElementById("chatForm"), state.chatDraft ? [["chatText", state.chatDraft]] : null);
+        routeTopAction.hidden = !config.action;
+        routeTopAction.textContent = config.action || "";
+        routeTopAction.disabled = currentRoute.split("?")[0] === "/messages" && !state.notifications.some((item) => (!item.account || item.account === state.applicant) && item.unread && !item.read);
+        routeContent.classList.toggle("with-dock", currentRoute.endsWith("/chat"));
+        routeContent.classList.toggle("with-chat-form", currentRoute.endsWith("/chat"));
+        const routeTab = navTabForRoute(currentRoute);
+        state.activeTab = config.tab || routeTab;
+        syncNavigation();
+        routeContent.scrollTop = savedPageState?.scrollTop ?? pageScrollPositions.get(currentRoute) ?? 0;
+        updateMessageBadge();
+      };
+
+      const submitPublish = (form) => {
+        const formData = new FormData(form);
+        const destination = String(formData.get("destination") || "").trim();
+        const meetup = String(formData.get("meetup") || "").trim();
+        const feedback = document.getElementById("publishFeedback");
+        if (!state.sessionActive) {
+          feedback.innerHTML = `<div class="notice-block warning">发布计划需要登录。当前表单内容会保留在本地示例中。<button class="inline-action" type="button" data-route="${escapeHTML(loginRouteFor("/trips/new"))}">登录后继续</button></div>`;
+          return;
+        }
+        if (!meetup || !destination || !formData.get("confirm")) {
+          feedback.innerHTML = `<p class="field-error">请填写校园集合点和目的地，并确认行程信息。</p>`;
+          (!meetup ? document.getElementById("publishMeetup") : document.getElementById("publishDestination")).focus();
+          return;
+        }
+        const time = String(formData.get("time"));
+        if (state.editingTrip) {
+          const trip = state.editingTrip;
+          const previousTrip = { ...trip };
+          trip.meetup = meetup;
+          trip.destination = destination;
+          trip.destinationDetail = String(formData.get("destinationDetail") || "").trim();
+          trip.description = String(formData.get("meetupNote") || "集合后由同行者在站内确认具体位置。");
+          trip.luggage = String(formData.get("luggage"));
+          trip.capacity = Number(formData.get("capacity"));
+          trip.status = statusFor(trip);
+          trip.note = String(formData.get("note") || "");
+          trip.date = String(formData.get("date"));
+          trip.dateLabel = trip.date === "today" ? "今天 · 11月30日" : trip.date === "day-after" ? "后天 · 12月2日" : "明天 · 12月1日";
+          trip.time = time === "自定义" ? "14:00—14:30" : time;
+          const updatedTimeParts = trip.time.split("—");
+          trip.start = Number(updatedTimeParts[0].slice(0, 2)) * 60 + Number(updatedTimeParts[0].slice(3, 5));
+          trip.arrival = String(formData.get("arrival") || trip.arrival);
+          if (availableTrips().some((other) => other.id !== trip.id && other.date === trip.date && other.start === trip.start)) {
+            Object.assign(trip, previousTrip);
+            feedback.innerHTML = `<div class="notice-block error"><strong>时间冲突：</strong>这个时间窗与你已有计划重叠，请选择其他时间后再保存。</div>`;
+            state.editingTrip = trip;
+            return;
+          }
+          state.editingTrip = null;
+          navigate(`/trips/${trip.id}`);
+          state.publishDraft = null;
+          showToast("行程已在本地示例状态更新，不会修改真实服务。");
+          return;
+        }
+        if (availableTrips().some((trip) => trip.date === formData.get("date") && trip.start === Number(time.split("—")[0].slice(0, 2)) * 60 + Number(time.split("—")[0].slice(3, 5)))) {
+          feedback.innerHTML = `<div class="notice-block error"><strong>时间冲突：</strong>你的演示行程在这个出发时间窗已有安排。请选择其他时间窗。</div>`;
+          return;
+        }
+        const id = `demo-${Date.now().toString(36)}`;
+        const dateValue = String(formData.get("date"));
+        const dateLabel = dateValue === "today" ? "今天 · 11月30日" : dateValue === "day-after" ? "后天 · 12月2日" : "明天 · 12月1日";
+        const timeParts = time === "自定义" ? ["14:00", "14:30"] : time.split("—");
+        const trip = {
+          id, date: dateValue, dateLabel, serial: `我的计划 ${String(state.published.length + 1).padStart(2, "0")}`,
+          time: time === "自定义" ? "14:00—14:30" : time, start: Number(timeParts[0].slice(0, 2)) * 60 + Number(timeParts[0].slice(3, 5)),
+          arrival: String(formData.get("arrival") || "15:00"), meetup, destination, destinationDetail: String(formData.get("destinationDetail") || "").trim(),
+          luggage: String(formData.get("luggage")), organizer: state.applicant, account: state.applicant, initial: state.initials, capacity: Number(formData.get("capacity")), occupied: 1, joined: [], status: `还差 ${Number(formData.get("capacity")) - 1} 人`,
+          description: String(formData.get("meetupNote") || "集合后由同行者在站内确认具体位置。"), applications: [], kind: "created", note: String(formData.get("note") || "")
+        };
+        state.published.unshift(trip);
+        navigate(`/trips/${id}`);
+        state.publishDraft = null;
+        showToast("计划已加入本地示例列表；不会发布到真实服务。");
+      };
+
+      const submitJoin = (form) => {
+        const trip = getTrip(decodeURIComponent((currentRoute.split("?")[0].split("/")[2]) || ""));
+        if (!trip) return;
+        const formData = new FormData(form);
+        const note = String(formData.get("joinNote") || "").trim();
+        const applicantName = String(formData.get("applicantName") || "").trim();
+        const feedback = document.getElementById("joinFeedback");
+        if (trip.recruiting === false) {
+          feedback.innerHTML = `<div class="notice-block warning">发起人已停止招募，这条计划不再接受新的申请。</div>`;
+          return;
+        }
+        if (!note || !applicantName || !formData.get("arrivalConfirm")) {
+          feedback.innerHTML = `<p class="field-error">请填写同行留言，并确认最晚到达时间。</p>`;
+          return;
+        }
+        if (trip.occupied >= (trip.capacity || 4)) {
+          feedback.innerHTML = `<div class="notice-block error">就在刚才，这趟同行已满员。请返回大厅查看相似计划。</div>`;
+          return;
+        }
+        if (state.submitted.some((item) => item.id === trip.id && item.account === state.applicant)) {
+          feedback.innerHTML = `<div class="notice-block warning">你已提交过申请，当前状态为等待发起人确认。</div>`;
+          return;
+        }
+        const request = { name: applicantName, account: state.applicant, initial: applicantName.slice(0, 1), note, time: "刚刚", status: "pending" };
+        trip.applications.push(request);
+        state.submitted.push({ id: trip.id, account: state.applicant });
+        state.notifications = state.notifications.filter((item) => item.id !== `request-${trip.id}-${encodeURIComponent(state.applicant)}` && item.id !== `application-result-${trip.id}-${encodeURIComponent(state.applicant)}`);
+        state.notifications.unshift({ id: `request-${trip.id}-${encodeURIComponent(state.applicant)}`, type: "request", group: "今天", title: `${applicantName}申请加入你的同行`, copy: `${trip.meetup} → ${trip.destination} · 留言：${note}`, time: "刚刚", route: `/trips/${trip.id}/requests`, unread: true, read: false, icon: "申" });
+        state.notifications.unshift({ id: `application-result-${trip.id}-${encodeURIComponent(state.applicant)}`, type: "request", group: "今天", title: "申请已提交，等待发起人确认", copy: `${trip.meetup} → ${trip.destination} · 通过后才开放行程群`, time: "刚刚", route: `/trips/${trip.id}/application`, unread: false, read: true, icon: "申", account: state.applicant });
+        currentTrip = trip;
+        navigate(`/trips/${trip.id}/application`, { replace: true });
+        delete state.joinDrafts[`/trips/${trip.id}?join=1`];
+        showToast("申请已加入本地示例状态。");
+      };
+
+      const destinationSuggestions = (input, target) => {
+        const query = input.value.trim().toLocaleLowerCase();
+        const matches = query ? suggestions.filter((place) => `${place.name} ${place.alias} ${place.meta}`.toLocaleLowerCase().includes(query)).slice(0, 5) : [];
+        target.innerHTML = matches.length ? `<ul class="suggestions" role="listbox" aria-label="地点建议">${matches.map((place) => `<li><button type="button" role="option" aria-selected="false" data-destination="${escapeHTML(place.name)}"><span><span class="suggestion-name">${escapeHTML(place.name)}</span><span class="suggestion-meta">${escapeHTML(place.meta)} · ${escapeHTML(place.alias)}</span></span><span class="suggestion-badge">${place.saved ? "已收录" : "建议"}</span></button></li>`).join("")}</ul><p class="form-help">选择建议只会补全文字，你仍可继续编辑；也可直接使用当前输入。</p>` : query ? `<p class="form-help">没有匹配建议，可直接使用当前输入的地点。</p>` : "";
+      };
+
+      const confirmDialog = ({ title, body, confirm, onConfirm, destructive = false }) => {
+        actionDialog.innerHTML = `<div class="dialog-inner"><header class="dialog-header"><h2 id="dialogTitle">${escapeHTML(title)}</h2><button class="topbar-button" type="button" data-dialog-close aria-label="关闭">×</button></header><div class="dialog-scroll">${body}</div><footer class="dialog-footer"><button class="${destructive ? "secondary-button" : "primary-button"}" type="button" data-dialog-confirm>${escapeHTML(confirm)}</button></footer></div>`;
+        actionDialog.showModal();
+        actionDialog.querySelector("[data-dialog-close]").focus();
+        actionDialog.querySelector("[data-dialog-close]").addEventListener("click", () => actionDialog.close());
+        actionDialog.querySelector("[data-dialog-confirm]").addEventListener("click", () => { onConfirm(actionDialog); actionDialog.close(); });
+      };
+
+      const approveRequest = (trip, index) => {
+          const request = trip.applications.filter((item) => item.status === "pending")[index];
+        if (!request) return;
+        if (trip.occupied >= (trip.capacity || 4)) {
+          document.getElementById("requestFeedback").innerHTML = `<div class="notice-block error" style="margin-top:12px">就在刚才，这趟同行已满员。当前申请没有通过。</div>`;
+          return;
+        }
+        confirmDialog({ title: "确认接受申请", body: `<div class="notice-block">接受 ${escapeHTML(request.name)} 后，剩余席位将变为 ${Math.max(0, (trip.capacity || 4) - trip.occupied - 1)} 个。确认后双方才可进入行程群。</div>`, confirm: "确认接受", onConfirm: () => {
+          request.status = "accepted";
+           trip.joined.push({ name: request.name, account: request.account || request.name, initial: request.initial });
+          trip.occupied += 1;
+          trip.status = statusFor(trip);
+          const notification = state.notifications.find((item) => item.id === `application-result-${trip.id}-${encodeURIComponent(request.account || request.name)}`);
+          if (notification && (request.account || request.name) === state.applicant) { notification.title = "申请已通过，可以进入行程群"; notification.copy = `你已加入${trip.dateLabel} ${trip.time} 的同行，出发前请和同行者确认集合安排。`; notification.route = `/trips/${trip.id}/chat`; notification.read = false; notification.unread = true; }
+          const requestNotification = state.notifications.find((item) => item.id === `request-${trip.id}-${encodeURIComponent(request.account || request.name)}`);
+          if (requestNotification) { requestNotification.title = `${request.name}的申请已通过`; requestNotification.copy = `${trip.meetup} → ${trip.destination} · 已确认加入`; requestNotification.route = `/trips/${trip.id}/requests`; requestNotification.read = false; requestNotification.unread = true; }
+          state.chatMessages.push({ system: true, text: `${request.name}已加入同行，行程群已开放。` });
+          state.requestTab = "accepted";
+          renderRoute();
+          showToast("示例申请已通过，席位已更新。");
+        } });
+      };
+
+      const handleAction = (action, element) => {
+        if (action === "stop-recruiting") {
+          const trip = getTrip(element.dataset.tripId);
+          if (!trip || trip.kind !== "created" || (trip.account || trip.organizer) !== state.applicant) return;
+          confirmDialog({ title: "停止招募？", body: `<p>停止后，这条计划将不再接受新的同行申请。已有成员和行程信息会保留。</p>`, confirm: "确认停止招募", destructive: true, onConfirm: () => { trip.recruiting = false; trip.status = "停止招募"; renderRoute(); showToast("已在本地示例中停止招募。"); } });
+        }
+        if (action === "accept" || action === "reject") {
+          const id = currentRoute.split("?")[0].split("/")[2];
+          const trip = getTrip(decodeURIComponent(id));
+          if (!trip || !state.sessionActive || trip.kind !== "created" || (trip.account || trip.organizer) !== state.applicant) return;
+          const pending = trip.applications.filter((item) => item.status === "pending");
+          const index = Number(element.dataset.index);
+          if (action === "accept") approveRequest(trip, index);
+          else {
+            const request = pending[index];
+            if (request) confirmDialog({ title: "拒绝这条申请", body: `<p>拒绝后 ${escapeHTML(request.name)} 不会占用席位。此操作仅更新本地示例状态。</p>`, confirm: "确认拒绝", destructive: true, onConfirm: () => { request.status = "rejected"; const notification = state.notifications.find((item) => item.id === `application-result-${trip.id}-${encodeURIComponent(request.account || request.name)}`); if (notification && (request.account || request.name) === state.applicant) { notification.title = "申请未通过"; notification.copy = `你申请加入的同行（${trip.meetup} → ${trip.destination}）未通过`; notification.route = `/trips/${trip.id}/application`; notification.read = false; notification.unread = true; } const requestNotification = state.notifications.find((item) => item.id === `request-${trip.id}-${encodeURIComponent(request.account || request.name)}`); if (requestNotification) { requestNotification.title = `${request.name}的申请未通过`; requestNotification.copy = `${trip.meetup} → ${trip.destination} · 该申请未占用席位`; requestNotification.route = `/trips/${trip.id}/requests`; requestNotification.read = false; requestNotification.unread = true; } renderRoute(); showToast("示例申请已标记为拒绝。"); } });
+          }
+        }
+        if (action === "send-code") showToast("示例模式不会发送短信验证码。");
+        if (action === "toggle-ride-status") { state.chatRideStatus = state.chatRideStatus === "待同行者确认" ? "同行者已自行叫车" : "待同行者确认"; renderRoute(); }
+        if (action === "login-back") { state.loginStep = "credentials"; renderRoute(); }
+        if (action === "withdraw-application") {
+          const trip = getTrip(element.dataset.tripId);
+          if (trip) {
+            const application = trip.applications.find((item) => item.account === state.applicant && item.status === "pending");
+            if (application) application.status = "withdrawn";
+            state.submitted = state.submitted.filter((item) => item.id !== trip.id || item.account !== state.applicant);
+            const notification = state.notifications.find((item) => item.id === `application-result-${trip.id}-${encodeURIComponent(state.applicant)}`);
+            if (notification) { notification.title = "申请已撤回"; notification.copy = `${trip.meetup} → ${trip.destination} · 你已撤回这次申请`; notification.read = true; notification.unread = false; }
+            markMessageRead(`application-result-${trip.id}-${encodeURIComponent(state.applicant)}`);
+            navigate(`/trips/${trip.id}`);
+            showToast("申请已在本地示例状态撤回。");
+          }
+        }
+        if (action === "demo-login") {
+          state.sessionActive = true;
+          state.applicant = "周同学";
+          state.initials = "周";
+          navigate(new URLSearchParams(currentRoute.split("?")[1] || "").get("returnTo") || "/me");
+          showToast("已进入本地示例体验，不代表真实账号或权限。");
+        }
+        if (action === "traveler-preview") {
+          state.sessionActive = true;
+          state.applicant = "体验同学";
+          state.initials = "体";
+          navigate(new URLSearchParams(currentRoute.split("?")[1] || "").get("returnTo") || "/me");
+          showToast("已进入本地同行者示例身份，不代表真实账号或权限。");
+        }
+        if (action === "admin-preview") {
+          state.sessionActive = true;
+          state.isAdmin = true;
+          state.applicant = "周同学";
+          state.initials = "周";
+          navigate("/admin");
+          showToast("已进入本地管理员示例身份，不代表真实权限。");
+        }
+        if (action === "logout") {
+          state.sessionActive = false;
+          state.isAdmin = false;
+          state.applicant = "周同学";
+          state.initials = "周";
+          state.loginStep = "credentials";
+          navigate("/login");
+          showToast("已退出本地示例会话。");
+        }
+        if (action === "export") showToast("示例数据未上传；正式版本可在此申请导出个人数据。");
+        if (action === "privacy") showToast("隐私政策正文需由产品方提供；本原型不收集数据。");
+        if (action === "delete-account") confirmDialog({ title: "删除示例账号", body: `<p>此原型不会连接真实账号。确认后只清除本地演示身份。</p><div class="form-field"><label for="deleteConfirm">输入“删除”确认</label><input id="deleteConfirm" type="text" placeholder="删除"></div>`, confirm: "确认删除", destructive: true, onConfirm: (dialog) => { const input = dialog.querySelector("#deleteConfirm"); if (input?.value === "删除") showToast("示例账号删除请求已记录；未连接真实账户或删除任何服务数据。"); else showToast("请输入“删除”以确认；示例数据保持不变。"); } });
+        if (action === "report") confirmDialog({ title: "提交安全举报", body: `<form id="reportForm"><div class="form-field"><label for="reportType">举报类别</label><select id="reportType"><option>骚扰或不当沟通</option><option>行程信息不实</option><option>其他安全问题</option></select></div><div class="form-field"><label for="reportNote">补充说明</label><textarea id="reportNote" maxlength="200" placeholder="请描述必要事实，不要填写无关隐私"></textarea></div></form>`, confirm: "提交举报", onConfirm: () => { state.reportSent = true; showToast("举报已记录在本地示例状态，不会发送给真实管理员。"); } });
+        if (action === "block") confirmDialog({ title: "拉黑示例用户", body: `<p>拉黑后将停止在示例中显示该用户的同行互动。此操作不影响真实账号。</p>`, confirm: "确认拉黑", destructive: true, onConfirm: () => showToast("示例拉黑状态已记录。") });
+        if (action === "review-report") confirmDialog({ title: "处理举报摘要", body: `<div class="notice-block">类型：不当沟通。正式后台应按最小必要原则审阅，不开放全量聊天搜索。</div><div class="form-field"><label for="reportResult">处理结果</label><select id="reportResult"><option>已查看，提醒双方遵守规则</option><option>转交学校管理员</option><option>需要补充材料</option></select></div>`, confirm: "保存处理记录", onConfirm: () => showToast("处理记录已保存在本地演示状态。") });
+        if (action === "create-invite") {
+          const output = document.getElementById("inviteOutput");
+          output.innerHTML = `<div class="notice-block success"><strong>一次性示例邀请码：DEMO-UNI-482</strong><br>仅用于本地原型展示，不是有效凭证；正式系统只应明文显示一次。</div>`;
+        }
+        if (action === "toggle-place") { const place = suggestions.find((item) => item.name === element.dataset.place); if (place) { place.saved = !place.saved; renderRoute(); } }
+        if (action === "toggle-account") confirmDialog({ title: "暂停示例账号", body: `<p>此操作只演示管理员确认，不会影响真实账号。</p>`, confirm: "确认暂停", destructive: true, onConfirm: () => showToast("示例账号状态已更新。") });
+        if (action === "edit-trip") { if (currentTrip) { state.editingTrip = currentTrip; navigate("/trips/new?edit=1"); } }
+      };
+
+      const handleRouteClick = (event) => {
+        const navLink = event.target.closest("#routeBottomNav a[data-tab]");
+        if (navLink) {
+          event.preventDefault();
+          if (state.editingTrip && currentRoute.split("?")[0] === "/trips/new" && navLink.dataset.tab !== "publish") {
+            confirmDialog({ title: "放弃当前编辑？", body: `<p>当前行程还在编辑中。离开后会取消这次未保存的修改。</p>`, confirm: "离开并放弃", destructive: true, onConfirm: () => { state.editingTrip = null; state.publishDraft = null; goToTab(navLink.dataset.tab); } });
+            return;
+          }
+          goToTab(navLink.dataset.tab);
+          return;
+        }
+        const routeButton = event.target.closest("[data-route]");
+        if (routeButton) {
+          const messageLink = routeButton.closest("[data-message-id]");
+          if (messageLink && messageLink.dataset.messageId) {
+            markMessageRead(messageLink.dataset.messageId);
+          }
+          if (state.editingTrip && currentRoute.split("?")[0] === "/trips/new" && routeButton.dataset.route !== "/trips/new") {
+            confirmDialog({ title: "放弃当前编辑？", body: `<p>当前行程还在编辑中。离开后会取消这次未保存的修改。</p>`, confirm: "离开并放弃", destructive: true, onConfirm: () => { state.editingTrip = null; state.publishDraft = null; navigate(routeButton.dataset.route); } });
+            return;
+          }
+          if (routeButton.dataset.route === "/help") priorRoute = currentRoute;
+          navigate(routeButton.dataset.route);
+          return;
+        }
+        const hallTab = event.target.closest("[data-nav]");
+        if (hallTab) { goToTab(({ "同行大厅": "hall", "发布": "publish", "消息": "messages", "我的": "me" })[hallTab.dataset.nav]); return; }
+        const hallDestination = event.target.closest("[data-hall-destination]");
+        if (hallDestination) {
+          document.getElementById("destinationSearch").value = hallDestination.dataset.hallDestination;
+          document.getElementById("hallSuggestions").innerHTML = "";
+          renderTrips();
+          return;
+        }
+        const messageTab = event.target.closest("[data-message-tab]");
+        if (messageTab) { state.messageTab = messageTab.dataset.messageTab; renderRoute(); return; }
+        const myTab = event.target.closest("[data-my-tab]");
+        if (myTab) { state.myTab = myTab.dataset.myTab; renderRoute(); return; }
+        const adminTab = event.target.closest("[data-admin-tab]");
+        if (adminTab) { state.adminTab = adminTab.dataset.adminTab; renderRoute(); return; }
+        const requestTab = event.target.closest("[data-request-tab]");
+        if (requestTab) { state.requestTab = requestTab.dataset.requestTab; renderRoute(); return; }
+        const actionButton = event.target.closest("[data-action]");
+        if (actionButton) handleAction(actionButton.dataset.action, actionButton);
+      };
+
+      document.getElementById("routeBack").addEventListener("click", () => {
+        if (closeJoinSheet()) return;
+        if (currentRoute.split("?")[0] === "/login") { navigate("/"); return; }
+        if (state.editingTrip && currentRoute.split("?")[0] === "/trips/new") {
+          confirmDialog({ title: "放弃当前编辑？", body: `<p>当前行程还在编辑中。离开后会取消这次未保存的修改。</p>`, confirm: "离开并放弃", destructive: true, onConfirm: () => { state.editingTrip = null; state.publishDraft = null; if (history.state?.fromRoute) history.back(); else navigate("/me"); } });
+          return;
+        }
+        const cleanRoute = currentRoute.split("?")[0];
+        const tripId = cleanRoute.split("/")[2];
+        const parent = cleanRoute.endsWith("/chat") || cleanRoute.endsWith("/requests") || cleanRoute.endsWith("/application") || currentRoute.includes("?join=1") ? `/trips/${tripId}` : cleanRoute === "/admin" ? "/me" : cleanRoute === "/help" ? priorRoute : "/";
+        if (history.state?.fromRoute) history.back(); else navigate(parent || "/");
+      });
+      document.getElementById("routeBack").setAttribute("aria-label", "返回上一页");
+      document.getElementById("backButton").addEventListener("click", () => {
+        if (currentRouteFromHash().includes("?join=1")) { closeJoinSheet(); return; }
+        if (history.state?.fromRoute) { history.back(); return; }
+        const fromRoute = history.state?.fromRoute;
+        navigate(fromRoute && getTrip(fromRoute.split("/")[2]) ? fromRoute : "/");
+      });
+      document.getElementById("detailHelpButton").addEventListener("click", () => { priorRoute = `/trips/${currentTrip.id}`; navigate("/help"); });
+      document.getElementById("applyButton").addEventListener("click", () => {
+        if (state.sessionActive && ((currentTrip.kind === "created" && currentTrip.organizer === state.applicant) || currentTrip.joined.some((person) => (person.account || person.name) === state.applicant))) {
+          navigate(`/trips/${currentTrip.id}/chat`);
+          return;
+        }
+        if (currentTrip.occupied >= (currentTrip.capacity || 4)) return;
+        if (state.submitted.some((item) => item.id === currentTrip.id && item.account === state.applicant)) { showToast("申请已提交，等待发起人确认。"); return; }
+        navigate(`/trips/${currentTrip.id}?join=1`);
+      });
+      document.getElementById("clearFilters").addEventListener("click", () => {
+        document.getElementById("dateFilter").value = "tomorrow";
+        document.getElementById("timeFilter").value = "all";
+        document.getElementById("meetupFilter").value = "all";
+        document.getElementById("destinationSearch").value = "";
+        document.getElementById("hallSuggestions").innerHTML = "";
+        renderTrips();
+      });
+      document.getElementById("emptyClear").addEventListener("click", () => document.getElementById("clearFilters").click());
+      ["dateFilter", "timeFilter", "meetupFilter"].forEach((id) => document.getElementById(id).addEventListener("change", renderTrips));
+      document.getElementById("destinationSearch").addEventListener("input", (event) => {
+        const target = document.getElementById("hallSuggestions");
+        const query = event.target.value.trim().toLocaleLowerCase();
+        const matches = query ? suggestions.filter((place) => `${place.name} ${place.alias} ${place.meta}`.toLocaleLowerCase().includes(query)).slice(0, 5) : [];
+        target.innerHTML = matches.length ? `<ul class="suggestions" role="listbox" aria-label="目的地建议">${matches.map((place) => `<li><button type="button" role="option" data-hall-destination="${escapeHTML(place.name)}"><span><span class="suggestion-name">${escapeHTML(place.name)}</span><span class="suggestion-meta">${escapeHTML(place.meta)} · ${escapeHTML(place.alias)}</span></span><span class="suggestion-badge">${place.saved ? "已收录" : "建议"}</span></button></li>`).join("")}</ul><p class="form-help">输入“人民医”可看到医院与新院区两个独立地点。选择建议只补全文字，也可继续编辑或直接搜索任意地点。</p>` : query ? `<p class="form-help">没有匹配建议，将按“${escapeHTML(event.target.value)}”搜索所有行程；仍可直接使用这个地点。</p>` : "";
+        renderTrips();
+      });
+      document.getElementById("app").addEventListener("click", handleRouteClick);
+      document.getElementById("routeBottomNav").addEventListener("click", handleRouteClick);
+      document.getElementById("routeBottomNav").addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+        const tabs = [...document.querySelectorAll("#routeBottomNav .nav-item")];
+        const currentIndex = tabs.indexOf(document.activeElement);
+        if (currentIndex < 0) return;
+        event.preventDefault();
+        tabs[(currentIndex + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length].focus();
+      });
+      routeTopAction.addEventListener("click", () => {
+        state.notifications.filter((item) => !item.account || item.account === state.applicant).forEach((item) => { item.read = true; });
+        renderRoute();
+        updateMessageBadge();
+        showToast("示例消息已全部标记为已读。");
+      });
+      routeContent.addEventListener("input", (event) => {
+        if (event.target.id === "publishDestination") destinationSuggestions(event.target, document.getElementById("publishSuggestions"));
+        if (event.target.form?.id === "publishForm") updatePublishProgress();
+      });
+      routeContent.addEventListener("change", (event) => {
+        if (event.target.form?.id === "publishForm") updatePublishProgress();
+      });
+      routeContent.addEventListener("click", (event) => {
+        const suggestion = event.target.closest("[data-destination]");
+        if (suggestion) {
+          const input = document.getElementById("publishDestination");
+          input.value = suggestion.dataset.destination;
+          document.getElementById("publishSuggestions").innerHTML = `<p class="form-help">已补全文字；地点仍可编辑，也可以不关联建议直接使用。</p>`;
+          input.focus();
+        }
+      });
+      routeContent.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (event.target.id === "publishForm") submitPublish(event.target);
+        if (event.target.id === "joinForm") submitJoin(event.target);
+        if (event.target.id === "loginForm") {
+          const data = new FormData(event.target);
+          if (state.loginStep === "credentials") {
+            const phone = String(data.get("phone") || "").trim();
+            const code = String(data.get("code") || "").trim();
+            if (!/^[+\d\s()-]{7,20}$/.test(phone)) { showToast("请输入有效格式的手机号；示例不会验证或发送短信。"); return; }
+            if (!/^\d{6}$/.test(code)) { showToast("请输入 6 位示例验证码；不会向服务端验证。"); return; }
+            state.loginStep = "invite";
+            renderRoute();
+            return;
+          }
+          const invite = String(data.get("invite") || "").trim();
+          if (!invite) { showToast("请输入校园邀请码；示例不会验证真实凭证。"); return; }
+          state.sessionActive = true;
+          navigate(returnToForLogin(currentRoute));
+          showToast("已完成本地示例登录，不代表真实账号或学籍认证。");
+        }
+        if (event.target.id === "chatForm") {
+          const field = event.target.elements.chatText;
+          const text = field.value.trim();
+          if (!text) { field.focus(); return; }
+          field.value = "";
+          state.chatDraft = "";
+          state.chatMessages.push({ sender: state.applicant, text, mine: true });
+          renderRoute();
+          document.getElementById("chatThread")?.scrollIntoView({ block: "end" });
+        }
+      });
+      routePage.addEventListener("click", (event) => {
+        if (event.target === routePage && closeJoinSheet()) event.preventDefault();
+      });
+      actionDialog.addEventListener("click", (event) => {
+        if (event.target === actionDialog) actionDialog.close();
+      });
+      actionDialog.addEventListener("close", () => {
+        if (currentRoute.endsWith("/requests")) routeContent.querySelector('[data-action="accept"]')?.focus();
+      });
+      window.addEventListener("hashchange", () => { syncNavigation(); renderRoute(); });
+      window.addEventListener("popstate", () => {
+        if (state.editingTrip && currentRouteFromHash().split("?")[0] !== "/trips/new") {
+          state.editingTrip = null;
+          state.publishDraft = null;
+        }
+        syncNavigation();
+        renderRoute();
+      });
+
+      renderTrips();
+      renderRoute();
+    })();
+  </script>
+</body>
+</html>

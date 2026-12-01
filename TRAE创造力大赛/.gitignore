@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build
+dist/
+build/
+.next/
+
+# Env
+.env
+.env.local
+.env.*.local
+.env.production
+
+# Prisma
+prisma/dev.db
+prisma/dev.db-journal
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/*
+!.vscode/settings.json
+.idea/
+
+# Test
+coverage/
+.playwright/
+playwright-report/
+test-results/
+
+# Cache
+.cache/
+.turbo/
+
+# Temp / Secrets
+tmp/
+*.secret
+*.key
+.pem

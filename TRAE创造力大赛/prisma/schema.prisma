@@ -1,0 +1,499 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===== 枚举 =====
+
+enum TripStatus {
+  RECRUITING
+  LOCKED
+  IN_PROGRESS
+  COMPLETED
+  CANCELED
+  EXPIRED
+}
+
+enum JoinRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELED
+  EXPIRED
+  WITHDRAWN
+  REMOVED
+  COMPLETED
+}
+
+enum MemberRole {
+  OWNER
+  MEMBER
+}
+
+enum MemberState {
+  ACTIVE
+  LEFT
+}
+
+enum LuggageLevel {
+  NONE
+  NORMAL
+  LARGE
+}
+
+enum RideState {
+  NOT_BOOKED
+  BOOKED
+  ARRIVED
+  DEPARTED
+}
+
+enum UserRole {
+  USER
+  ADMIN
+  OPERATOR
+}
+
+enum UserInviteLevel {
+  NONE
+  CAMPUS
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum DestinationType {
+  TRANSPORT
+  MEDICAL
+  COMMERCIAL
+  CAMPUS
+  CUSTOM
+}
+
+enum ReportReason {
+  HARASSMENT
+  CONTACT_INFO_LEAK
+  FAKE_TRIP
+  NO_SHOW
+  UNAUTHORIZED_RIDE
+  ILLEGAL_CONTENT
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+  DISMISSED
+}
+
+enum ModerationState {
+  CLEAN
+  FLAGGED
+  HIDDEN
+}
+
+enum ExportJobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum DocumentType {
+  USER_AGREEMENT
+  PRIVACY_POLICY
+}
+
+// ===== 基础校园数据 =====
+
+model School {
+  id                    String   @id @default(uuid())
+  name                  String
+  campusSecurityContact String?
+  status                String   @default("ACTIVE")
+  createdAt             DateTime @default(now())
+
+  pickupPoints PickupPoint[]
+  destinations Destination[]
+  inviteCodes  InviteCode[]
+  users        User[]
+  trips        Trip[]
+}
+
+model PickupPoint {
+  id          String  @id @default(uuid())
+  schoolId    String
+  school      School  @relation(fields: [schoolId], references: [id])
+  name        String
+  description String?
+  sortOrder   Int     @default(0)
+  status      String  @default("ACTIVE")
+
+  trips Trip[]
+
+  @@index([schoolId, status, sortOrder])
+}
+
+model Destination {
+  id            String          @id @default(uuid())
+  schoolId      String
+  school        School          @relation(fields: [schoolId], references: [id])
+  cityCode      String?
+  canonicalName String
+  type          DestinationType @default(CUSTOM)
+  status        String          @default("ACTIVE")
+
+  aliases DestinationAlias[]
+  trips   Trip[]             @relation("TripSuggestedDestination")
+
+  @@index([schoolId, canonicalName])
+}
+
+model DestinationAlias {
+  id              String @id @default(uuid())
+  schoolId        String
+  destinationId   String
+  normalizedAlias String
+
+  destination Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, normalizedAlias])
+}
+
+// ===== 邀请码 =====
+
+model InviteCode {
+  id        String   @id @default(uuid())
+  schoolId  String
+  school    School   @relation(fields: [schoolId], references: [id])
+  codeHash  String   @unique
+  expiresAt DateTime
+  maxUses   Int      @default(10)
+  usedCount Int      @default(0)
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now())
+
+  redemptions InviteRedemption[]
+
+  @@index([schoolId, status])
+}
+
+model InviteRedemption {
+  id           String   @id @default(uuid())
+  inviteCodeId String
+  userId       String
+  redeemedAt   DateTime @default(now())
+
+  inviteCode InviteCode @relation(fields: [inviteCodeId], references: [id])
+  user       User       @relation(fields: [userId], references: [id])
+
+  @@unique([inviteCodeId, userId])
+}
+
+// ===== 用户与认证 =====
+
+model User {
+  id              String          @id @default(uuid())
+  schoolId        String          @db.VarChar(36)
+  school          School?         @relation(fields: [schoolId], references: [id])
+  phoneCiphertext String?
+  phoneHash       String?         @unique
+  phoneKeyVersion Int?
+  displayName     String
+  avatarUrl       String?
+  inviteLevel     UserInviteLevel @default(NONE)
+  role            UserRole        @default(USER)
+  status          UserStatus      @default(ACTIVE)
+  createdAt       DateTime        @default(now())
+
+  // 认证
+  authSessions AuthSession[]
+
+  // 邀请
+  redemptions InviteRedemption[]
+
+  // 行程
+  ownedTrips    Trip[]          @relation("TripOwner")
+  joinRequests  JoinRequest[]   @relation("RequestApplicant")
+  tripMembers   TripMember[]
+  messages      Message[]
+  notifications Notification[]
+  reports       Report[]        @relation("ReportReporter")
+  blocks        Block[]         @relation("Blocker")
+  blockedBy     Block[]         @relation("Blocked")
+  consents      ConsentRecord[]
+  exportJobs    ExportJob[]
+  events        ProductEvent[]
+
+  @@index([schoolId, status])
+}
+
+model OtpChallenge {
+  id           String    @id @default(uuid())
+  phoneHash    String
+  codeHash     String
+  purpose      String    @default("LOGIN")
+  attemptCount Int       @default(0)
+  expiresAt    DateTime
+  consumedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([phoneHash, createdAt])
+}
+
+model AuthSession {
+  id            String    @id @default(uuid())
+  userId        String
+  tokenHash     String    @unique
+  csrfTokenHash String?
+  lastSeenAt    DateTime?
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  deviceSummary String?
+  createdAt     DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model ConsentRecord {
+  id              String       @id @default(uuid())
+  userId          String
+  user            User         @relation(fields: [userId], references: [id])
+  documentType    DocumentType
+  documentVersion String
+  consentedAt     DateTime     @default(now())
+  revokedAt       DateTime?
+
+  @@unique([userId, documentType, documentVersion])
+}
+
+// ===== 核心行程 =====
+
+model Trip {
+  id                    String       @id @default(uuid())
+  ownerId               String
+  schoolId              String
+  pickupPointId         String?
+  destinationId         String?
+  destinationName       String
+  destinationDetail     String?
+  destinationNormalized String
+  travelDate            DateTime
+  windowStart           DateTime
+  windowEnd             DateTime
+  latestArrival         DateTime?
+  capacity              Int // 2–4
+  acceptedCount         Int          @default(1) // 触发器自动重算,业务只读
+  luggage               LuggageLevel @default(NORMAL)
+  fareEstimateCents     Int?
+  note                  String?
+  status                TripStatus   @default(RECRUITING)
+  version               Int          @default(1)
+  createdAt             DateTime     @default(now())
+  expiresAt             DateTime?
+
+  owner       User         @relation("TripOwner", fields: [ownerId], references: [id])
+  school      School       @relation(fields: [schoolId], references: [id])
+  pickupPoint PickupPoint? @relation(fields: [pickupPointId], references: [id])
+  destination Destination? @relation("TripSuggestedDestination", fields: [destinationId], references: [id])
+
+  joinRequests  JoinRequest[]
+  members       TripMember[]
+  conversation  Conversation?
+  rideStatus    RideStatus?
+  notifications Notification[]
+  events        ProductEvent[]
+
+  @@index([schoolId, status, travelDate, destinationNormalized])
+  @@index([status, windowStart])
+}
+
+model JoinRequest {
+  id          String            @id @default(uuid())
+  tripId      String
+  applicantId String
+  message     String?
+  status      JoinRequestStatus @default(PENDING)
+  createdAt   DateTime          @default(now())
+  decidedAt   DateTime?
+
+  trip      Trip @relation(fields: [tripId], references: [id])
+  applicant User @relation("RequestApplicant", fields: [applicantId], references: [id])
+
+  // 部分唯一索引(原生 SQL):同一行程 + 同一用户,只能有一个 PENDING 或 ACCEPTED
+  // CREATE UNIQUE INDEX join_requests_active_unique ON join_requests ("tripId", "applicantId") WHERE status IN ('PENDING', 'ACCEPTED');
+  @@index([tripId, applicantId])
+  @@index([tripId, status, createdAt])
+}
+
+model TripMember {
+  id       String      @id @default(uuid())
+  tripId   String
+  userId   String
+  role     MemberRole
+  joinedAt DateTime    @default(now())
+  readyAt  DateTime?
+  leftAt   DateTime?
+  state    MemberState @default(ACTIVE)
+
+  trip Trip @relation(fields: [tripId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([tripId, userId])
+  @@index([tripId, state])
+}
+
+model Conversation {
+  id        String    @id @default(uuid())
+  tripId    String    @unique
+  createdAt DateTime  @default(now())
+  closedAt  DateTime?
+
+  trip     Trip      @relation(fields: [tripId], references: [id])
+  messages Message[]
+}
+
+model Message {
+  id              String          @id @default(uuid())
+  conversationId  String
+  senderId        String
+  content         String
+  moderationState ModerationState @default(CLEAN)
+  createdAt       DateTime        @default(now())
+  deletedAt       DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id])
+  sender       User         @relation(fields: [senderId], references: [id])
+
+  @@index([conversationId, createdAt, id])
+}
+
+model RideStatus {
+  tripId    String    @id
+  state     RideState @default(NOT_BOOKED)
+  plateTail String?
+  etaAt     DateTime?
+  updatedAt DateTime  @default(now())
+
+  trip Trip @relation(fields: [tripId], references: [id])
+}
+
+// ===== 通知与治理 =====
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  type      String
+  tripId    String?
+  dedupeKey String
+  payload   Json?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  expiresAt DateTime?
+
+  user User  @relation(fields: [userId], references: [id])
+  trip Trip? @relation(fields: [tripId], references: [id])
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt])
+}
+
+model Report {
+  id         String       @id @default(uuid())
+  reporterId String
+  targetType String
+  targetId   String
+  reason     ReportReason
+  detail     String?
+  status     ReportStatus @default(PENDING)
+  resolution String?
+  createdAt  DateTime     @default(now())
+  resolvedAt DateTime?
+
+  reporter User @relation("ReportReporter", fields: [reporterId], references: [id])
+
+  @@index([status, createdAt])
+}
+
+model Block {
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker User @relation("Blocker", fields: [blockerId], references: [id])
+  blocked User @relation("Blocked", fields: [blockedId], references: [id])
+
+  @@id([blockerId, blockedId])
+}
+
+model IdempotencyRecord {
+  id              String   @id @default(uuid())
+  userId          String
+  scope           String
+  key             String
+  requestHash     String
+  responseStatus  Int?
+  resourceId      String?
+  responseSummary String?
+  expiresAt       DateTime
+  createdAt       DateTime @default(now())
+
+  @@unique([userId, scope, key])
+  @@index([expiresAt])
+}
+
+// ===== 埋点与审计 =====
+
+model ProductEvent {
+  id         String   @id @default(uuid())
+  eventName  String
+  actorKey   String
+  sessionKey String?
+  tripId     String?
+  occurredAt DateTime @default(now())
+  properties Json?
+  userId     String?
+
+  user User? @relation(fields: [userId], references: [id])
+  trip Trip? @relation(fields: [tripId], references: [id])
+
+  @@index([eventName, occurredAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String
+  action     String
+  targetType String
+  targetId   String
+  summary    String?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+}
+
+// ===== 数据导出 =====
+
+model ExportJob {
+  id          String          @id @default(uuid())
+  userId      String
+  status      ExportJobStatus @default(PENDING)
+  fileKey     String?
+  expiresAt   DateTime?
+  createdAt   DateTime        @default(now())
+  completedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+}
