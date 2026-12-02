@@ -8,6 +8,7 @@ export function tripStatusMeta(trip: DemoTrip): { text: string; tone: StatusTone
   if (trip.status === 'CANCELED') return { text: '已取消', tone: 'error' };
   if (trip.status === 'EXPIRED') return { text: '已过期', tone: 'muted' };
   if (trip.status === 'COMPLETED') return { text: '已完成', tone: 'muted' };
+  if (trip.status === 'IN_PROGRESS') return { text: '进行中', tone: 'success' };
   if (trip.status === 'LOCKED' || remain === 0) return { text: '已满员', tone: 'success' };
   return { text: `还差 ${remain} 人`, tone: 'warning' };
 }

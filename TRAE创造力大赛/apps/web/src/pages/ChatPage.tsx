@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import type { MeetingCardDto, RideState } from '@sameplace/contracts';
+import MeetingCard from '../components/MeetingCard';
 import PageHeader from '../components/PageHeader';
 import { fullDateLabel, timeRange } from '../lib/format';
 import { useDemo } from '../lib/store';
@@ -15,11 +17,15 @@ interface ChatMessage {
 
 export default function ChatPage() {
   const { tripId } = useParams();
-  const { user, trips, api, loadMessages, sendMessage } = useDemo();
+  const { user, trips, api, loadMessages, sendMessage, loadMeetingCard, updateRideStatus } = useDemo();
   const trip = trips.find((item) => item.id === tripId);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const [sendError, setSendError] = useState('');
+  const [meetingCard, setMeetingCard] = useState<MeetingCardDto | null>(null);
+  const [rideBusy, setRideBusy] = useState(false);
+  const [rideError, setRideError] = useState('');
 
   useEffect(() => {
     if (!api.datasetReady || !tripId) return;
@@ -45,6 +51,35 @@ export default function ChatPage() {
     };
   }, [api.datasetReady, tripId, loadMessages, user]);
 
+  // 集合卡与叫车进度:成员每 10 秒同步一次
+  useEffect(() => {
+    if (!api.datasetReady || !tripId) return;
+    let cancelled = false;
+    const load = async () => {
+      const card = await loadMeetingCard(tripId);
+      if (!cancelled) setMeetingCard(card);
+    };
+    void load();
+    const timer = window.setInterval(() => void load(), 10000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [api.datasetReady, tripId, loadMeetingCard]);
+
+  const handleRideUpdate = async (state: RideState) => {
+    if (!tripId) return;
+    setRideError('');
+    setRideBusy(true);
+    const result = await updateRideStatus(tripId, state);
+    setRideBusy(false);
+    if (!result.ok) {
+      setRideError(result.error ?? '叫车进度没有更新成功，请稍后重试。');
+      return;
+    }
+    setMeetingCard(await loadMeetingCard(tripId));
+  };
+
   if (!trip) {
     return (
       <section className="page route-page" aria-label="行程群">
@@ -63,6 +98,9 @@ export default function ChatPage() {
   }
 
   const isMember = !!user && trip.members.some((member) => member.userId === user.id);
+  const closed = ['COMPLETED', 'CANCELED', 'EXPIRED'].includes(trip.status);
+  const closedLabel =
+    trip.status === 'COMPLETED' ? '已完成' : trip.status === 'CANCELED' ? '已取消' : '已过期';
 
   if (!isMember || !user) {
     return (
@@ -86,18 +124,21 @@ export default function ChatPage() {
     if (!content) return;
     if (api.datasetReady && trip) {
       const saved = await sendMessage(trip.id, content);
-      if (saved) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: saved.id || `m_${crypto.randomUUID()}`,
-            kind: 'user',
-            author: saved.senderName ?? user.name,
-            content: saved.content,
-            mine: true,
-          },
-        ]);
+      if (!saved) {
+        setSendError('没有发送成功。你的输入已保留，可以重试。');
+        return;
       }
+      setSendError('');
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: saved.id || `m_${crypto.randomUUID()}`,
+          kind: 'user',
+          author: saved.senderName ?? user.name,
+          content: saved.content,
+          mine: true,
+        },
+      ]);
       setDraft('');
       return;
     }
@@ -128,17 +169,23 @@ export default function ChatPage() {
           <p>{trip.members.length} 位有效同行者 · 同行码仅在正式服务的授权群内显示</p>
         </div>
 
-        <div className="ride-status">
-          <span>
-            <strong>同行叫车进度</strong>
-            <small>尚未接入叫车状态接口</small>
-          </span>
-          <span className="status-tag muted">只读</span>
-        </div>
+        <MeetingCard
+          card={meetingCard}
+          canEdit={user?.id === trip.ownerId && trip.status === 'IN_PROGRESS'}
+          busy={rideBusy}
+          error={rideError}
+          onUpdate={(state) => void handleRideUpdate(state)}
+        />
 
         <div className="notice-block" style={{ marginTop: 10 }}>
           叫车由同行者在第三方平台自行完成。平台不连接叫车服务，不展示车辆、车牌、手机号或精确定位。
         </div>
+
+        {closed && (
+          <div className="notice-block warning" style={{ marginTop: 10 }}>
+            行程{closedLabel}，群聊已转为只读，不能再发送新消息。
+          </div>
+        )}
 
         <div style={{ marginTop: 10 }}>
           <Link className="secondary-button" to="/help">
@@ -168,16 +215,22 @@ export default function ChatPage() {
           </div>
         )}
 
+        {sendError && (
+          <p className="form-hint form-hint-error" role="status">
+            {sendError}
+          </p>
+        )}
         <form className="chat-compose" onSubmit={send}>
           <textarea
             name="chatText"
             aria-label="输入消息"
-            maxLength={200}
-            placeholder="发送行程相关消息"
+            maxLength={500}
+            placeholder={closed ? '行程已结束，群聊只读' : '发送行程相关消息'}
             value={draft}
-            onChange={(event) => setDraft(event.target.value.slice(0, 200))}
+            disabled={closed}
+            onChange={(event) => setDraft(event.target.value.slice(0, 500))}
           />
-          <button className="primary-button" type="submit" aria-label="发送消息">
+          <button className="primary-button" type="submit" aria-label="发送消息" disabled={closed}>
             发送
           </button>
         </form>

@@ -41,18 +41,9 @@ function activeTabFor(pathname: string): string {
 
 export default function BottomNav() {
   const { pathname } = useLocation();
-  const { user, trips, requests, readMessageIds } = useDemo();
+  const { user, notifications } = useDemo();
 
-  const unread = user
-    ? requests.filter((request) => {
-        const trip = trips.find((item) => item.id === request.tripId);
-        return (
-          request.status === 'PENDING' &&
-          trip?.ownerId === user.id &&
-          !readMessageIds.includes(`request-${request.id}`)
-        );
-      }).length
-    : 0;
+  const unread = user ? notifications.filter((notification) => !notification.readAt).length : 0;
 
   const activeTab = activeTabFor(pathname);
 

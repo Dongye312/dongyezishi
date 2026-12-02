@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { CreateTripSchema, windowsCollide } from '@sameplace/contracts';
+import type { MeetingCardDto, RideState } from '@sameplace/contracts';
 import {
   adaptTrip,
   apiRequest,
@@ -8,6 +9,7 @@ import {
   ContractMismatchError,
   fetchServerDataset,
   isRouteMissing,
+  patchJson,
   postJson,
   probeApi,
 } from './api';
@@ -18,6 +20,7 @@ import { DEMO_ADMIN, DEMO_TRAVELER, DEMO_USER } from './demoData';
 import { dateTime } from './format';
 import type {
   ChatMessage,
+  DemoNotification,
   DemoUser,
   DemoTrip,
   DestinationSuggestion,
@@ -31,7 +34,7 @@ interface DemoState {
   trips: DemoTrip[];
   requests: JoinRequest[];
   /** 已读的消息(申请通知)标识 */
-  readMessageIds: string[];
+  notifications: DemoNotification[];
   pickupPoints: PickupPoint[];
   destinations: DestinationSuggestion[];
 }
@@ -50,27 +53,41 @@ export interface DecideResult {
   error?: DecideError;
 }
 
-export interface SendCodeResult {
+export interface AuthResult {
   ok: boolean;
-  devCode?: string;
-  note?: string;
+  error?: string;
+}
+
+export interface TripActionResult {
+  ok: boolean;
   error?: string;
 }
 
 interface DemoContextValue extends DemoState {
   api: ApiSnapshot;
   refreshApiStatus: () => Promise<void>;
-  sendCode: (phone: string) => Promise<SendCodeResult>;
-  verifyCode: (phone: string, code: string) => Promise<{ ok: boolean; error?: string }>;
-  redeemInvite: (code: string) => Promise<{ ok: boolean; error?: string }>;
+  loginWithPassword: (phone: string, password: string) => Promise<AuthResult>;
+  registerAccount: (
+    phone: string,
+    password: string,
+    schoolName: string,
+    campusName: string,
+    displayName?: string,
+  ) => Promise<AuthResult>;
   loginAs: (identity: 'organizer' | 'traveler' | 'admin') => Promise<void>;
   logout: () => Promise<void>;
   createTrip: (input: NewTripInput) => Promise<DemoTrip | null>;
   apply: (tripId: string, message: string) => Promise<ApplyResult>;
+  leaveTrip: (tripId: string) => Promise<TripActionResult>;
+  cancelTrip: (tripId: string) => Promise<TripActionResult>;
+  startTrip: (tripId: string) => Promise<TripActionResult>;
+  completeTrip: (tripId: string) => Promise<TripActionResult>;
+  loadMeetingCard: (tripId: string) => Promise<MeetingCardDto | null>;
+  updateRideStatus: (tripId: string, state: RideState) => Promise<TripActionResult>;
   withdraw: (requestId: string) => Promise<void>;
   decide: (requestId: string, decision: 'ACCEPTED' | 'DECLINED') => Promise<DecideResult>;
-  markMessageRead: (messageId: string) => void;
-  markAllMessagesRead: () => void;
+  markNotificationRead: (id: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
   resetDemo: () => void;
   loadMessages: (tripId: string) => Promise<ChatMessage[] | null>;
   sendMessage: (tripId: string, content: string) => Promise<ChatMessage | null>;
@@ -84,7 +101,7 @@ function freshState(): DemoState {
     user: null,
     trips: [],
     requests: [],
-    readMessageIds: [],
+    notifications: [],
     pickupPoints: [],
     destinations: [],
   };
@@ -100,7 +117,7 @@ function loadState(): DemoState {
           user: parsed.user ?? null,
           trips: parsed.trips,
           requests: parsed.requests,
-          readMessageIds: Array.isArray(parsed.readMessageIds) ? parsed.readMessageIds : [],
+          notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
           pickupPoints: Array.isArray(parsed.pickupPoints) ? parsed.pickupPoints : [],
           destinations: Array.isArray(parsed.destinations) ? parsed.destinations : [],
         };
@@ -178,7 +195,7 @@ const INITIAL_API: ApiSnapshot = {
 export function DemoProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<DemoState>(loadState);
   const [api, setApi] = useState<ApiSnapshot>(INITIAL_API);
-  const [auth, setAuth] = useState<{ transport: 'api' | 'demo'; challengeId?: string }>({
+  const [auth, setAuth] = useState<{ transport: 'api' | 'demo' }>({
     transport: 'demo',
   });
 
@@ -205,10 +222,20 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       user: dataset.user ?? current.user,
       trips: dataset.trips,
       requests: dataset.requests,
+      notifications: dataset.notifications,
       pickupPoints: dataset.pickupPoints.length > 0 ? dataset.pickupPoints : current.pickupPoints,
       destinations: dataset.destinations.length > 0 ? dataset.destinations : current.destinations,
     }));
   }, []);
+
+  // 登录后每 5 秒同步一次通知与行程状态,保证站内消息近实时
+  useEffect(() => {
+    if (!state.user || !api.datasetReady) return;
+    const timer = window.setInterval(() => {
+      void syncFromServer();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [state.user?.id, api.datasetReady, syncFromServer]);
 
   const refreshApiStatus = useCallback(async () => {
     const result = await probeApi().catch(
@@ -260,6 +287,15 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     void refreshApiStatus();
   }, [refreshApiStatus]);
 
+  // 服务端不可达时持续重连,避免页面一直停留在「未连接」状态
+  useEffect(() => {
+    if (api.phase !== 'offline') return;
+    const timer = window.setInterval(() => {
+      void refreshApiStatus();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [api.phase, refreshApiStatus]);
+
   const syncUser = useCallback(async () => {
     const data = await apiRequest<Record<string, unknown>>('/me');
     setState((current) => ({
@@ -268,84 +304,76 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         id: String(data.id ?? ''),
         name: String(data.displayName ?? data.name ?? '校园用户'),
         phone: '',
+        schoolName: typeof data.schoolName === 'string' ? data.schoolName : undefined,
+        campusName: typeof data.campusName === 'string' ? data.campusName : undefined,
         isAdmin: data.role === 'ADMIN' || data.role === 'OPERATOR',
       },
     }));
   }, []);
 
-  const sendCode = useCallback(
-    async (phone: string): Promise<SendCodeResult> => {
-      if (auth.transport === 'api') {
-        try {
-          const data = await postJson<{ challengeId?: string; devCode?: string }>('/auth/code', {
-            phone,
-          });
-          if (data?.challengeId) {
-            setAuth({ transport: 'api', challengeId: data.challengeId });
-            return { ok: true, devCode: data.devCode };
-          }
+  const loginWithPassword = useCallback(
+    async (phone: string, password: string): Promise<AuthResult> => {
+      if (auth.transport === 'demo') {
+        setState((current) => ({ ...current, user: { ...DEMO_USER, phone } }));
+        return { ok: true };
+      }
+      try {
+        await postJson('/auth/login', { phone, password });
+        await syncFromServer().catch(() => undefined);
+        await syncUser();
+        return { ok: true };
+      } catch (error) {
+        if (isRouteMissing(error)) {
           addGap({
-            id: 'auth-code-shape',
-            title: 'POST /auth/code 响应缺少 challengeId',
-            detail: 'UI 无法进入验证码校验步骤。',
-            severity: 'blocking',
-            evidence: '运行时校验',
-          });
-        } catch (error) {
-          if (!isRouteMissing(error)) return { ok: false, error: errorMessage(error) };
-          addGap({
-            id: 'auth-code-missing',
-            title: 'POST /auth/code 未实现',
-            detail: '认证接口缺失,登录流程回退到演示验证码。',
+            id: 'auth-login-missing',
+            title: 'POST /auth/login 未实现',
+            detail: '账号密码登录接口缺失,无法建立真实会话。',
             severity: 'blocking',
             evidence: 'HTTP 404',
           });
         }
+        return { ok: false, error: errorMessage(error) };
       }
-      setAuth({ transport: 'demo' });
-      return { ok: true, devCode: '123456', note: '认证接口未实现,使用演示验证码' };
     },
-    [auth.transport, addGap],
+    [auth.transport, addGap, syncFromServer, syncUser],
   );
 
-  const verifyCode = useCallback(
-    async (phone: string, code: string): Promise<{ ok: boolean; error?: string }> => {
-      if (auth.transport === 'api' && auth.challengeId) {
-        try {
-          await postJson('/auth/verify', { challengeId: auth.challengeId, code });
-          await syncUser();
-          return { ok: true };
-        } catch (error) {
-          if (!isRouteMissing(error)) return { ok: false, error: errorMessage(error) };
+  const registerAccount = useCallback(
+    async (
+      phone: string,
+      password: string,
+      schoolName: string,
+      campusName: string,
+      displayName?: string,
+    ): Promise<AuthResult> => {
+      if (auth.transport === 'demo') {
+        return { ok: false, error: '当前未连接服务端，无法注册账号。' };
+      }
+      try {
+        await postJson('/auth/register', {
+          phone,
+          password,
+          schoolName,
+          campusName,
+          ...(displayName ? { displayName } : {}),
+        });
+        await syncFromServer().catch(() => undefined);
+        await syncUser();
+        return { ok: true };
+      } catch (error) {
+        if (isRouteMissing(error)) {
           addGap({
-            id: 'auth-verify-missing',
-            title: 'POST /auth/verify 未实现',
-            detail: '验证码校验接口缺失,回退到演示登录。',
+            id: 'auth-register-missing',
+            title: 'POST /auth/register 未实现',
+            detail: '注册接口缺失,无法创建账号。',
             severity: 'blocking',
             evidence: 'HTTP 404',
           });
         }
+        return { ok: false, error: errorMessage(error) };
       }
-      setState((current) => ({ ...current, user: { ...DEMO_USER, phone } }));
-      return { ok: true };
     },
-    [auth.transport, auth.challengeId, addGap, syncUser],
-  );
-
-  const redeemInvite = useCallback(
-    async (code: string): Promise<{ ok: boolean; error?: string }> => {
-      if (auth.transport === 'api') {
-        try {
-          await postJson('/invites/redeem', { code });
-          await syncUser();
-          return { ok: true };
-        } catch (error) {
-          return { ok: false, error: errorMessage(error) };
-        }
-      }
-      return { ok: true };
-    },
-    [auth.transport, syncUser],
+    [auth.transport, addGap, syncFromServer, syncUser],
   );
 
   const loginAs = useCallback(
@@ -353,15 +381,17 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       if (auth.transport === 'api') {
         try {
           await postJson('/demo/session', { identity });
+          await syncFromServer().catch(() => undefined);
           await syncUser();
           return;
         } catch (error) {
           addGap({
             id: 'demo-session-failed',
             title: 'POST /demo/session 不可用',
-            detail: `${errorMessage(error)};已使用本地演示身份。`,
+            detail: `${errorMessage(error)}${api.phase === 'online' ? '' : ';已使用本地演示身份。'}`,
             severity: 'degraded',
           });
+          if (api.phase === 'online') return;
         }
       }
       setState((current) => ({
@@ -374,7 +404,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
               : { ...DEMO_USER },
       }));
     },
-    [auth.transport, addGap, syncUser],
+    [auth.transport, addGap, api.phase, syncFromServer, syncUser],
   );
 
   const logout = useCallback(async (): Promise<void> => {
@@ -416,7 +446,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
             detail: errorMessage(error),
             severity: 'blocking',
           });
-          return null;
+          throw error;
         }
       }
 
@@ -524,6 +554,70 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       return { ok: true };
     },
     [api.datasetReady, state.user, state.trips, state.requests, addGap, syncFromServer],
+  );
+
+  // 行程生命周期动作:成员退出、发起人取消/出发/完成
+  const lifecycleAction = useCallback(
+    async (
+      tripId: string,
+      action: 'leave' | 'cancel' | 'start' | 'complete',
+    ): Promise<TripActionResult> => {
+      if (!api.datasetReady) {
+        return { ok: false, error: '当前未连接服务端，无法操作行程。' };
+      }
+      try {
+        await postJson(`/trips/${tripId}/${action}`, {});
+        await syncFromServer();
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: errorMessage(error) };
+      }
+    },
+    [api.datasetReady, syncFromServer],
+  );
+
+  const leaveTrip = useCallback(
+    (tripId: string) => lifecycleAction(tripId, 'leave'),
+    [lifecycleAction],
+  );
+  const cancelTrip = useCallback(
+    (tripId: string) => lifecycleAction(tripId, 'cancel'),
+    [lifecycleAction],
+  );
+  const startTrip = useCallback(
+    (tripId: string) => lifecycleAction(tripId, 'start'),
+    [lifecycleAction],
+  );
+  const completeTrip = useCallback(
+    (tripId: string) => lifecycleAction(tripId, 'complete'),
+    [lifecycleAction],
+  );
+
+  const loadMeetingCard = useCallback(
+    async (tripId: string): Promise<MeetingCardDto | null> => {
+      if (!api.datasetReady) return null;
+      try {
+        return await apiRequest<MeetingCardDto>(`/trips/${tripId}/meeting-card`);
+      } catch {
+        return null;
+      }
+    },
+    [api.datasetReady],
+  );
+
+  const updateRideStatus = useCallback(
+    async (tripId: string, state: RideState): Promise<TripActionResult> => {
+      if (!api.datasetReady) {
+        return { ok: false, error: '当前未连接服务端，无法更新叫车进度。' };
+      }
+      try {
+        await patchJson(`/trips/${tripId}/ride-status`, { state });
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: errorMessage(error) };
+      }
+    },
+    [api.datasetReady],
   );
 
   const withdraw = useCallback(
@@ -635,26 +729,50 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     [api.datasetReady, state.requests, state.trips, state.user, addGap, syncFromServer],
   );
 
-  const markMessageRead = useCallback((messageId: string) => {
-    setState((current) =>
-      current.readMessageIds.includes(messageId)
-        ? current
-        : { ...current, readMessageIds: [...current.readMessageIds, messageId] },
-    );
-  }, []);
+  const markNotificationRead = useCallback(
+    async (id: string) => {
+      const now = new Date().toISOString();
+      setState((current) => ({
+        ...current,
+        notifications: current.notifications.map((item) =>
+          item.id === id && !item.readAt ? { ...item, readAt: now } : item,
+        ),
+      }));
+      if (!api.datasetReady) return;
+      try {
+        await postJson(`/notifications/${id}/read`, {});
+      } catch {
+        addGap({
+          id: 'notification-read',
+          title: '通知已读状态未同步',
+          detail: '本地已标记为已读,但服务端更新失败,刷新后可能重新显示为未读。',
+          severity: 'degraded',
+        });
+      }
+    },
+    [api.datasetReady, addGap],
+  );
 
-  const markAllMessagesRead = useCallback(() => {
-    setState((current) => {
-      if (!current.user) return current;
-      const ids = current.requests
-        .filter((request) => {
-          const trip = current.trips.find((item) => item.id === request.tripId);
-          return request.status === 'PENDING' && trip?.ownerId === current.user?.id;
-        })
-        .map((request) => `request-${request.id}`);
-      return { ...current, readMessageIds: Array.from(new Set([...current.readMessageIds, ...ids])) };
-    });
-  }, []);
+  const markAllNotificationsRead = useCallback(async () => {
+    const now = new Date().toISOString();
+    setState((current) => ({
+      ...current,
+      notifications: current.notifications.map((item) =>
+        item.readAt ? item : { ...item, readAt: now },
+      ),
+    }));
+    if (!api.datasetReady) return;
+    try {
+      await postJson('/me/notifications/read-all', {});
+    } catch {
+      addGap({
+        id: 'notification-read-all',
+        title: '通知已读状态未同步',
+        detail: '本地已全部标记为已读,但服务端更新失败。',
+        severity: 'degraded',
+      });
+    }
+  }, [api.datasetReady, addGap]);
 
   const resetDemo = useCallback(() => {
     try {
@@ -711,17 +829,22 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         ...state,
         api,
         refreshApiStatus,
-        sendCode,
-        verifyCode,
-        redeemInvite,
+        loginWithPassword,
+        registerAccount,
         loginAs,
         logout,
         createTrip,
         apply,
         withdraw,
         decide,
-        markMessageRead,
-        markAllMessagesRead,
+        leaveTrip,
+        cancelTrip,
+        startTrip,
+        completeTrip,
+        loadMeetingCard,
+        updateRideStatus,
+        markNotificationRead,
+        markAllNotificationsRead,
         resetDemo,
         loadMessages,
         sendMessage,

@@ -8,6 +8,8 @@ export interface DemoUser {
   id: string;
   name: string;
   phone: string;
+  schoolName?: string;
+  campusName?: string;
   isAdmin?: boolean;
 }
 
@@ -75,6 +77,16 @@ export interface NewTripInput {
   luggage: LuggageLevel;
   fareCents?: number;
   note?: string;
+}
+
+export interface DemoNotification {
+  id: string;
+  type: string;
+  tripId?: string;
+  title: string;
+  body: string;
+  readAt?: string;
+  createdAt: string;
 }
 
 /** 行程群消息(演示模式由本地生成,服务端模式来自契约接口) */

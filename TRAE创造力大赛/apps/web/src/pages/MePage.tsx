@@ -20,7 +20,7 @@ function myStatusText(trip: DemoTrip, userId: string, requests: ReturnType<typeo
 }
 
 export default function MePage() {
-  const { user, trips, requests, readMessageIds, logout, resetDemo, api } = useDemo();
+  const { user, trips, requests, notifications, logout, resetDemo, api } = useDemo();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get('tab') === 'joined' ? 'joined' : 'created';
@@ -35,14 +35,7 @@ export default function MePage() {
 
   const pendingCountOf = (tripId: string) =>
     requests.filter((request) => request.tripId === tripId && request.status === 'PENDING').length;
-  const unread = requests.filter((request) => {
-    const trip = trips.find((item) => item.id === request.tripId);
-    return (
-      request.status === 'PENDING' &&
-      trip?.ownerId === user.id &&
-      !readMessageIds.includes(`request-${request.id}`)
-    );
-  }).length;
+  const unread = notifications.filter((notification) => !notification.readAt).length;
 
   return (
     <section className="page route-page" aria-label="我的">
@@ -54,7 +47,11 @@ export default function MePage() {
           <span className="od-fill">
             <span className="member-name">{user.name}</span>
             <span className="profile-meta">
-              {user.isAdmin ? '管理员' : '校园邀请用户'}
+              {user.isAdmin
+                ? '管理员'
+                : user.schoolName
+                  ? `${user.schoolName}${user.campusName ? ` · ${user.campusName}` : ''}`
+                  : '校园用户'}
               {api.datasetReady ? '' : ' · 演示身份'}
             </span>
           </span>
@@ -171,7 +168,7 @@ export default function MePage() {
             <button className="setting-row" type="button" onClick={() => navigate('/admin')}>
               <span>
                 管理后台
-                <small>举报、邀请码与地点建议</small>
+                <small>举报与地点建议</small>
               </span>
             </button>
           )}

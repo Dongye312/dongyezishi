@@ -98,7 +98,8 @@ export const CapacitySchema = z.number().int().min(2).max(4);
 export const JoinRequestMessageSchema = z.string().trim().max(80, '申请留言最多 80 个字符').optional();
 export const ChatMessageSchema = z.string().trim().min(1, '消息不能为空').max(500, '消息最多 500 个字符');
 
-export const InviteCodeSchema = z.string().trim().min(4, '邀请码至少 4 位').max(32, '邀请码最多 32 位');
+export const SchoolNameSchema = z.string().trim().min(2, '请填写学校名称').max(40, '学校名称最多 40 个字符');
+export const CampusNameSchema = z.string().trim().min(2, '请填写校区名称').max(40, '校区名称最多 40 个字符');
 
 // ========== 统一响应 Schema ==========
 
@@ -132,21 +133,24 @@ export const CreateTripSchema = z.object({
   note: TripNoteSchema,
 });
 
-// ========== 手机号验证码 ==========
+// ========== 账号密码 ==========
 
-export const SendOtpSchema = z.object({
+export const PasswordSchema = z
+  .string()
+  .min(8, '密码至少 8 位')
+  .max(64, '密码最多 64 位');
+
+export const RegisterAccountSchema = z.object({
   phone: PhoneSchema,
+  password: PasswordSchema,
+  displayName: z.string().trim().min(2, '昵称至少 2 个字符').max(20, '昵称最多 20 个字符').optional(),
+  schoolName: SchoolNameSchema,
+  campusName: CampusNameSchema,
 });
 
-export const VerifyOtpSchema = z.object({
-  challengeId: z.string().uuid(),
-  code: z.string().length(6, '验证码 6 位数字'),
-});
-
-// ========== 邀请码兑换 ==========
-
-export const RedeemInviteSchema = z.object({
-  code: InviteCodeSchema,
+export const PasswordLoginSchema = z.object({
+  phone: PhoneSchema,
+  password: z.string().min(1, '请输入密码').max(64, '密码最多 64 位'),
 });
 
 // ========== 时间重叠工具 ==========
@@ -207,6 +211,36 @@ export const TripDtoSchema = z.object({
 });
 export type TripDto = z.infer<typeof TripDtoSchema>;
 
+export const MeetingMemberSchema = z.object({
+  userId: z.string(),
+  name: z.string(),
+  role: z.enum(['OWNER', 'MEMBER']),
+});
+
+export const RideStatusDtoSchema = z.object({
+  state: z.nativeEnum(RideState),
+  etaAt: z.string().datetime().nullable(),
+  updatedAt: z.string().datetime(),
+});
+
+export const MeetingCardDtoSchema = z.object({
+  tripId: z.string().uuid(),
+  status: z.nativeEnum(TripStatus),
+  pickupPointName: z.string(),
+  travelDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  windowStart: z.string().datetime(),
+  windowEnd: z.string().datetime(),
+  latestArrival: z.string().datetime().nullable(),
+  members: z.array(MeetingMemberSchema),
+  rideStatus: RideStatusDtoSchema.nullable(),
+});
+export type MeetingCardDto = z.infer<typeof MeetingCardDtoSchema>;
+
+export const UpdateRideStatusSchema = z.object({
+  state: z.nativeEnum(RideState),
+  etaAt: z.string().datetime({ offset: true }).nullable().optional(),
+});
+
 export const JoinRequestDtoSchema = z.object({
   id: z.string().uuid(),
   tripId: z.string().uuid(),
@@ -218,6 +252,27 @@ export const JoinRequestDtoSchema = z.object({
   decidedAt: z.string().datetime().nullable(),
 });
 export type JoinRequestDto = z.infer<typeof JoinRequestDtoSchema>;
+
+export const MessageDtoSchema = z.object({
+  id: z.string().uuid(),
+  tripId: z.string().uuid(),
+  senderId: z.string(),
+  senderName: z.string(),
+  content: z.string(),
+  createdAt: z.string().datetime(),
+});
+export type MessageDto = z.infer<typeof MessageDtoSchema>;
+
+export const NotificationDtoSchema = z.object({
+  id: z.string().uuid(),
+  type: z.string(),
+  tripId: z.string().uuid().nullable(),
+  title: z.string(),
+  body: z.string(),
+  readAt: z.string().datetime().nullable(),
+  createdAt: z.string().datetime(),
+});
+export type NotificationDto = z.infer<typeof NotificationDtoSchema>;
 
 export const PickupPointDtoSchema = z.object({
   id: z.string().uuid(),
@@ -241,6 +296,7 @@ export const MeDtoSchema = z.object({
   displayName: z.string(),
   role: z.nativeEnum(UserRole),
   schoolId: z.string(),
-  inviteLevel: z.string(),
+  schoolName: z.string().nullable(),
+  campusName: z.string().nullable(),
 });
 export type MeDto = z.infer<typeof MeDtoSchema>;

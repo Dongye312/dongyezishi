@@ -85,6 +85,7 @@ export default function NewTripPage() {
   const [form, setForm] = useState<Draft>(loadDraft);
   const [errors, setErrors] = useState<string[]>([]);
   const feedbackRef = useRef<HTMLDivElement>(null);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -161,19 +162,29 @@ export default function NewTripPage() {
     }
 
     const fare = Number(form.fare);
-    const trip = await createTrip({
-      pickupPointId: form.pickupPointId,
-      destinationName: form.destinationName.trim(),
-      destinationDetail: form.detail.trim() || undefined,
-      date: form.date,
-      startTime: form.start,
-      endTime: form.end,
-      latestArrival: form.latest || undefined,
-      capacity: form.capacity,
-      luggage: form.luggage,
-      fareCents: form.fare && Number.isFinite(fare) && fare > 0 ? Math.round(fare * 100) : undefined,
-      note: form.note.trim() || undefined,
-    });
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    let trip: { id: string } | null = null;
+    try {
+      trip = await createTrip({
+        pickupPointId: form.pickupPointId,
+        destinationName: form.destinationName.trim(),
+        destinationDetail: form.detail.trim() || undefined,
+        date: form.date,
+        startTime: form.start,
+        endTime: form.end,
+        latestArrival: form.latest || undefined,
+        capacity: form.capacity,
+        luggage: form.luggage,
+        fareCents: form.fare && Number.isFinite(fare) && fare > 0 ? Math.round(fare * 100) : undefined,
+        note: form.note.trim() || undefined,
+      });
+    } catch (error) {
+      setErrors([error instanceof Error ? error.message : '发布失败，请稍后重试。']);
+      return;
+    } finally {
+      submittingRef.current = false;
+    }
 
     if (!trip) {
       setErrors(['发布没有完成：服务端未返回可用的行程数据，差异已记录在“契约差异”面板。']);

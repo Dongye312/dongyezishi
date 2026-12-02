@@ -20,7 +20,7 @@
 
 | ✅ 做什么 | ❌ 不做什么 |
 | --- | --- |
-| 同校邀请码准入 + 手机号验证码登录 | 私人车主发布空位、司机入驻 |
+| 同校邀请码准入 + 手机号 + 密码登录 | 私人车主发布空位、司机入驻 |
 | 目的地自由输入(管理员建议只是可选项) | 地图、实时 GPS、路线规划 |
 | 审批通过后进入站内文本群聊 | 派单、动态定价、代收车费、支付 |
 | 集合卡 + 四位临时同行码协调见面 | 保险、救援、担保、事故赔付 |
@@ -64,8 +64,8 @@
 | 日志 | Pino | v9 |
 | ORM | Prisma | v5 |
 | 数据库 | PostgreSQL | 16+ |
-| 短信 | 可替换 Provider 接口 `sendCode(phone, code, expiresIn)` | 开发 Mock / 生产阿里云 |
-| 加密 | AES-256-GCM(手机号) + HMAC-SHA256(哈希/OTP/埋点 actor) | — |
+| 密码 | scrypt + 16 字节随机盐,格式 `scrypt$salt$hash` | 8–64 位,禁止明文 |
+| 加密 | AES-256-GCM(手机号) + HMAC-SHA256(哈希/埋点 actor) | — |
 | 会话 | 32 字节随机令牌 → SHA-256 哈希存储 | HttpOnly Cookie `__Host-sameplace_session` |
 | 定时任务 | 进程内 30s 循环 + `pg_try_advisory_lock(823001)` | 任务必须幂等、分批(≤500 行/批) |
 | 限流 | Fastify rate-limit 内存实现 | >300 在线后迁移 Redis |
@@ -270,13 +270,13 @@ AND existing.window_end > requested.window_start
 - 名称: `__Host-sameplace_session`
 - 属性: `Secure; HttpOnly; SameSite=Lax; Path=/`
 - 闲置 7 天失效,绝对 30 天失效
-- 敏感操作(账号删除、数据导出)要求 10 分钟内重新验证(REAUTH 验证码)
+- 敏感操作(账号删除、数据导出)要求 10 分钟内重新验证(再次输入密码)
 
 ### 5.4 安全红线(绝对禁止)
 
 | 禁止项 | 说明 |
 | --- | --- |
-| 敏感数据进入日志 | 手机号、验证码、令牌、聊天正文、邀请码、完整车牌不得出现在普通日志、埋点、错误堆栈 |
+| 敏感数据进入日志 | 手机号、密码、令牌、聊天正文、邀请码、完整车牌不得出现在普通日志、埋点、错误堆栈 |
 | 公开仓库提交密钥 | `.env` 已在 .gitignore;密钥通过环境变量注入 |
 | 通配 CORS | 必须显式校验 `Origin` 与 `APP_ORIGIN` 一致 |
 | 可点击外链 | MVP 群聊消息中的外链标准化后拒绝,显示时按纯文本处理 |
@@ -288,7 +288,7 @@ AND existing.window_end > requested.window_start
 - 规范化为 E.164(中国大陆默认 `+86`)
 - 加密:AES-256-GCM,密文 + 密钥版本存入 `phone_ciphertext`
 - 唯一查询:`HMAC-SHA256(phone, PHONE_HASH_PEPPER)` 存入 `phone_hash`
-- 验证码:HMAC 哈希保存,5 分钟过期,一次性使用
+- 密码:scrypt 加盐慢哈希保存,长度 8–64 位,登录失败限流
 
 ---
 

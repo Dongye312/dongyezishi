@@ -176,7 +176,8 @@ export async function registerDiscoveryRoutes(app: FastifyInstance): Promise<voi
       displayName: user.displayName,
       role: user.role,
       schoolId: user.schoolId,
-      inviteLevel: user.inviteLevel,
+      schoolName: user.schoolName,
+      campusName: user.campusName,
     });
   });
 
@@ -198,10 +199,15 @@ export async function registerDiscoveryRoutes(app: FastifyInstance): Promise<voi
     if (!user) return fail(reply, 401, 'UNAUTHENTICATED', '请先登录');
 
     const requests = await prisma.joinRequest.findMany({
-      where: { applicantId: user.id },
+      where: {
+        OR: [{ applicantId: user.id }, { trip: { ownerId: user.id } }],
+      },
+      include: { applicant: { select: { displayName: true } } },
       orderBy: { createdAt: 'desc' },
-      take: 50,
+      take: 100,
     });
-    return ok({ requests: requests.map((item) => toJoinRequestDto(item, user.displayName)) });
+    return ok({
+      requests: requests.map((item) => toJoinRequestDto(item, item.applicant.displayName)),
+    });
   });
 }

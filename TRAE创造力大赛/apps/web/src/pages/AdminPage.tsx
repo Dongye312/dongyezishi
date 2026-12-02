@@ -3,11 +3,10 @@ import { Link } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
 import { useDemo } from '../lib/store';
 
-type AdminTab = 'reports' | 'invites' | 'places' | 'accounts';
+type AdminTab = 'reports' | 'places' | 'accounts';
 
 const TABS: Array<{ value: AdminTab; label: string }> = [
   { value: 'reports', label: '举报' },
-  { value: 'invites', label: '邀请码' },
   { value: 'places', label: '地点建议' },
   { value: 'accounts', label: '账号' },
 ];
@@ -59,17 +58,6 @@ export default function AdminPage() {
               <h2>举报队列未接入</h2>
               <p>GET /admin/reports 尚未实现，因此这里不展示任何虚构举报记录。</p>
             </div>
-          </div>
-        )}
-
-        {tab === 'invites' && (
-          <div className="route-section">
-            <div className="notice-block">
-              POST /admin/invite-codes 尚未实现。邀请码明文只在创建时展示一次，页面不会生成演示凭证。
-            </div>
-            <button className="primary-button" type="button" style={{ marginTop: 12 }} disabled>
-              创建邀请码（未接入）
-            </button>
           </div>
         )}
 

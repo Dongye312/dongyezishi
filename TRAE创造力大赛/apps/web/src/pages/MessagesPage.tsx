@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
-import { addDaysISO, fullDateLabel, relativeTime } from '../lib/format';
+import { addDaysISO, relativeTime } from '../lib/format';
 import { useDemo } from '../lib/store';
+import type { DemoNotification } from '../lib/types';
 
 type Filter = 'all' | 'request' | 'trip';
 
@@ -12,6 +13,7 @@ interface FeedItem {
   title: string;
   copy: string;
   time: string;
+  createdAt: string;
   route: string;
   unread: boolean;
   icon: string;
@@ -26,64 +28,70 @@ function dayGroup(iso: string): string {
   return `${y}-${m}-${d}` === addDaysISO(0) ? '今天' : '更早';
 }
 
+function metaFor(notification: DemoNotification): {
+  type: 'request' | 'trip';
+  icon: string;
+  route: string;
+} {
+  switch (notification.type) {
+    case 'REQUEST_RECEIVED':
+      return {
+        type: 'request',
+        icon: '申',
+        route: `/trips/${notification.tripId}/requests`,
+      };
+    case 'REQUEST_ACCEPTED':
+      return { type: 'trip', icon: '行', route: `/trips/${notification.tripId}/chat` };
+    case 'REQUEST_WITHDRAWN':
+      return { type: 'request', icon: '申', route: `/trips/${notification.tripId}/requests` };
+    case 'REQUEST_DECLINED':
+      return { type: 'request', icon: '申', route: `/trips/${notification.tripId}` };
+    case 'MESSAGE':
+      return { type: 'trip', icon: '群', route: `/trips/${notification.tripId}/chat` };
+    case 'MEMBER_LEFT':
+      return { type: 'request', icon: '退', route: `/trips/${notification.tripId}/requests` };
+    case 'TRIP_CANCELED':
+      return { type: 'trip', icon: '取', route: `/trips/${notification.tripId}` };
+    case 'TRIP_STARTED':
+      return { type: 'trip', icon: '发', route: `/trips/${notification.tripId}/chat` };
+    case 'TRIP_COMPLETED':
+      return { type: 'trip', icon: '完', route: `/trips/${notification.tripId}/chat` };
+    case 'TRIP_EXPIRED':
+      return { type: 'trip', icon: '期', route: `/trips/${notification.tripId}` };
+    default:
+      return {
+        type: 'trip',
+        icon: '行',
+        route: notification.tripId ? `/trips/${notification.tripId}` : '/',
+      };
+  }
+}
+
 export default function MessagesPage() {
-  const { user, trips, requests, readMessageIds, markMessageRead, markAllMessagesRead } = useDemo();
+  const { user, notifications, markNotificationRead, markAllNotificationsRead } = useDemo();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>('all');
 
   const items = useMemo<FeedItem[]>(() => {
     if (!user) return [];
-
-    const list: FeedItem[] = [];
-
-    requests
-      .filter((request) => {
-        const trip = trips.find((item) => item.id === request.tripId);
-        return request.status === 'PENDING' && trip?.ownerId === user.id;
+    return notifications
+      .map((notification) => {
+        const meta = metaFor(notification);
+        return {
+          id: notification.id,
+          type: meta.type,
+          title: notification.title,
+          copy: notification.body,
+          time: relativeTime(notification.createdAt),
+          createdAt: notification.createdAt,
+          route: meta.route,
+          unread: !notification.readAt,
+          icon: meta.icon,
+          group: dayGroup(notification.createdAt),
+        };
       })
-      .forEach((request) => {
-        const trip = trips.find((item) => item.id === request.tripId);
-        if (!trip) return;
-        const id = `request-${request.id}`;
-        list.push({
-          id,
-          type: 'request',
-          title: `${request.applicantName} 申请加入你的同行`,
-          copy: `${trip.pickupPointName} → ${trip.destinationName} · 留言：${request.message ?? '未填写'}`,
-          time: relativeTime(request.createdAt),
-          route: `/trips/${trip.id}/requests`,
-          unread: !readMessageIds.includes(id),
-          icon: '申',
-          group: dayGroup(request.createdAt),
-        });
-      });
-
-    requests
-      .filter((request) => request.applicantId === user.id && request.status !== 'WITHDRAWN')
-      .forEach((request) => {
-        const trip = trips.find((item) => item.id === request.tripId);
-        if (!trip) return;
-        const accepted = request.status === 'ACCEPTED';
-        const id = `application-${request.id}`;
-        list.push({
-          id,
-          type: accepted ? 'trip' : 'request',
-          title: accepted
-            ? '申请已通过，可以进入行程群'
-            : request.status === 'DECLINED'
-              ? '申请未通过'
-              : '申请已提交，等待发起人确认',
-          copy: `${trip.pickupPointName} → ${trip.destinationName} · ${fullDateLabel(trip.date)} ${trip.startTime}`,
-          time: relativeTime(request.decidedAt ?? request.createdAt),
-          route: `/trips/${trip.id}`,
-          unread: false,
-          icon: accepted ? '行' : '申',
-          group: dayGroup(request.decidedAt ?? request.createdAt),
-        });
-      });
-
-    return list.sort((a, b) => (a.group === b.group ? 0 : a.group === '今天' ? -1 : 1));
-  }, [user, trips, requests, readMessageIds]);
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }, [user, notifications]);
 
   const unreadCount = items.filter((item) => item.unread).length;
   const visible = items.filter((item) =>
@@ -91,8 +99,8 @@ export default function MessagesPage() {
   );
   const groups = Array.from(new Set(visible.map((item) => item.group)));
 
-  const open = (item: FeedItem) => {
-    if (item.unread) markMessageRead(item.id);
+  const open = async (item: FeedItem) => {
+    if (item.unread) await markNotificationRead(item.id);
     navigate(item.route);
   };
 
@@ -102,7 +110,11 @@ export default function MessagesPage() {
         title="消息"
         right={
           unreadCount > 0 ? (
-            <button className="inline-action" type="button" onClick={markAllMessagesRead}>
+            <button
+              className="inline-action"
+              type="button"
+              onClick={() => void markAllNotificationsRead()}
+            >
               全部已读
             </button>
           ) : undefined
@@ -112,7 +124,7 @@ export default function MessagesPage() {
       <div className="route-content">
         {!user && (
           <div className="notice-block" style={{ marginBottom: 14 }}>
-            <strong>未登录：</strong>通知与申请提醒需要登录后读取。消息中心目前由申请状态派生，通知接口尚未接入。
+            <strong>未登录：</strong>通知与申请提醒需要登录后读取。
             <button
               className="inline-action"
               type="button"
@@ -123,7 +135,7 @@ export default function MessagesPage() {
           </div>
         )}
 
-        <p className="route-lead">申请提醒、同行变化和行程入口都在这里。</p>
+        <p className="route-lead">申请提醒、群消息和行程变化都在这里。</p>
 
         <div className="message-summary">
           <p>需要你留意的同行动态</p>
@@ -176,7 +188,7 @@ export default function MessagesPage() {
                       className="message-item"
                       type="button"
                       key={item.id}
-                      onClick={() => open(item)}
+                      onClick={() => void open(item)}
                       aria-label={`${item.title}，${item.time}${item.unread ? '，未读' : ''}`}
                     >
                       <span className={`status-icon ${item.unread ? 'unread' : ''}`} aria-hidden="true">

@@ -47,3 +47,5 @@ tmp/
 *.secret
 *.key
 .pem
+cookies.txt
+*.tsbuildinfo

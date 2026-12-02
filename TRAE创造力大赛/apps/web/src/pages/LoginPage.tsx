@@ -1,57 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
 import { normalizePhone } from '@sameplace/contracts';
 import { useDemo } from '../lib/store';
 
-type Step = 'credentials' | 'invite';
+type Mode = 'login' | 'register';
 
 export default function LoginPage() {
-  const { api, sendCode, verifyCode, redeemInvite, loginAs } = useDemo();
+  const { api, loginWithPassword, registerAccount, loginAs } = useDemo();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   const returnTo = searchParams.get('returnTo') ?? '/me';
   const safeReturnTo = returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/me';
 
-  const [step, setStep] = useState<Step>('credentials');
+  const [mode, setMode] = useState<Mode>('login');
   const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
-  const [invite, setInvite] = useState('');
-  const [sent, setSent] = useState(false);
-  const [countdown, setCountdown] = useState(0);
-  const [hint, setHint] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [schoolName, setSchoolName] = useState('');
+  const [campusName, setCampusName] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (countdown <= 0) return;
-    const timer = window.setTimeout(() => setCountdown((value) => value - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [countdown]);
-
-  const handleSendCode = async () => {
-    if (!normalizePhone(phone)) {
-      setError('请输入正确的 11 位手机号。');
-      return;
-    }
-    setError('');
-    setBusy(true);
-    const result = await sendCode(phone);
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.error ?? '验证码发送失败。');
-      return;
-    }
-    setSent(true);
-    setCountdown(60);
-    setHint(
-      result.devCode
-        ? `验证码：${result.devCode}${result.note ? `（${result.note}）` : ''}`
-        : (result.note ?? '验证码已发送,请查看手机。'),
-    );
-  };
 
   const submitCredentials = async (event: FormEvent) => {
     event.preventDefault();
@@ -59,33 +31,44 @@ export default function LoginPage() {
       setError('请输入正确的 11 位手机号。');
       return;
     }
-    if (code.length !== 6) {
-      setError('请输入 6 位验证码。');
+    if (mode === 'login' && password.length === 0) {
+      setError('请输入密码。');
       return;
     }
-    setError('');
-    setBusy(true);
-    const result = await verifyCode(phone, code);
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.error ?? '验证码校验失败。');
+    if (mode === 'register' && password.length < 8) {
+      setError('密码至少 8 位。');
       return;
     }
-    setStep('invite');
-  };
+    if (mode === 'register' && password !== confirm) {
+      setError('两次输入的密码不一致。');
+      return;
+    }
+    const name = displayName.trim();
+    if (name && (name.length < 2 || name.length > 20)) {
+      setError('昵称需为 2–20 个字符。');
+      return;
+    }
+    const school = schoolName.trim();
+    const campus = campusName.trim();
+    if (mode === 'register' && (school.length < 2 || school.length > 40)) {
+      setError('请填写 2–40 个字符的学校名称。');
+      return;
+    }
+    if (mode === 'register' && (campus.length < 2 || campus.length > 40)) {
+      setError('请填写 2–40 个字符的校区名称。');
+      return;
+    }
 
-  const submitInvite = async (event: FormEvent) => {
-    event.preventDefault();
-    if (invite.trim().length < 4) {
-      setError('请输入 4 位以上的校园邀请码。');
-      return;
-    }
     setError('');
     setBusy(true);
-    const result = await redeemInvite(invite.trim());
+    const result =
+      mode === 'login'
+        ? await loginWithPassword(phone, password)
+        : await registerAccount(phone, password, school, campus, name || undefined);
     setBusy(false);
+
     if (!result.ok) {
-      setError(result.error ?? '邀请码兑换失败。');
+      setError(result.error ?? (mode === 'login' ? '登录失败。' : '注册失败。'));
       return;
     }
     navigate(safeReturnTo, { replace: true });
@@ -101,15 +84,15 @@ export default function LoginPage() {
   const authGaps = api.gaps.filter((gap) => gap.id.startsWith('auth-') || gap.id === 'demo-session-failed');
 
   return (
-    <section className="page route-page" aria-label="登录与校园邀请">
-      <PageHeader title="登录与校园邀请" backTo="/" />
+    <section className="page route-page" aria-label="登录与注册">
+      <PageHeader title="登录与注册" backTo="/" />
 
       <div className="route-content">
         <p className="route-lead">同校同行 · 自行叫车</p>
         <div className="notice-block">
           {api.phase === 'online'
-            ? '页面已按契约路径请求 /auth/code、/auth/verify 与 /invites/redeem;服务端未实现的端点会自动回退到演示验证码。'
-            : '当前未连接 API,登录使用本地演示身份;不会发送真实短信。'}
+            ? '使用手机号作为账号，密码至少 8 位；注册时填写你所在的学校与校区。登录状态由服务端 HttpOnly Cookie 保存。'
+            : '当前未连接 API，登录使用本地演示身份；无法注册新账号。'}
         </div>
 
         {authGaps.length > 0 && (
@@ -120,108 +103,141 @@ export default function LoginPage() {
           </div>
         )}
 
-        <div className="login-stepper" aria-label="登录步骤">
-          <span className={step === 'credentials' ? 'current' : 'complete'}>
-            <b>1</b>
-            <span>手机验证</span>
-          </span>
-          <i />
-          <span className={step === 'invite' ? 'current' : ''}>
-            <b>2</b>
-            <span>校园邀请</span>
-          </span>
-        </div>
+        <form onSubmit={submitCredentials} style={{ marginTop: 20 }}>
+          <div className="od-row" style={{ marginBottom: 12 }}>
+            <button
+              className={mode === 'login' ? 'primary-button' : 'secondary-button'}
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError('');
+              }}
+            >
+              登录
+            </button>
+            <button
+              className={mode === 'register' ? 'primary-button' : 'secondary-button'}
+              type="button"
+              onClick={() => {
+                setMode('register');
+                setError('');
+              }}
+            >
+              注册
+            </button>
+          </div>
 
-        {step === 'credentials' ? (
-          <form onSubmit={submitCredentials} style={{ marginTop: 20 }}>
+          <div className="form-field">
+            <label htmlFor="login-phone">手机号</label>
+            <input
+              id="login-phone"
+              name="phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="username"
+              maxLength={20}
+              placeholder="作为登录账号"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+            />
+            <p className="form-help">手机号仅用于登录与安全通知，不向其他同学展示。</p>
+          </div>
+
+          {mode === 'register' && (
             <div className="form-field">
-              <label htmlFor="login-phone">手机号</label>
+              <label htmlFor="login-name">昵称</label>
               <input
-                id="login-phone"
-                name="phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
+                id="login-name"
+                name="displayName"
+                type="text"
                 maxLength={20}
-                placeholder="用于登录和安全通知"
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
+                placeholder="2–20 个字符，可留空自动生成"
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
               />
-              <p className="form-help">手机号仅用于登录与安全通知，不向其他同学展示。</p>
             </div>
-            <div className="od-row" style={{ marginTop: 8 }}>
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={() => void handleSendCode()}
-                disabled={countdown > 0 || busy}
-              >
-                {countdown > 0 ? `${countdown}s 后重发` : sent ? '重新获取' : '获取验证码'}
-              </button>
-              <span className="form-help">演示环境下验证码固定为 123456</span>
-            </div>
+          )}
+
+          {mode === 'register' && (
             <div className="form-field">
-              <label htmlFor="login-code">短信验证码</label>
+              <label htmlFor="login-school">学校</label>
               <input
-                id="login-code"
-                name="code"
+                id="login-school"
+                name="schoolName"
                 type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                placeholder="输入 6 位验证码"
-                value={code}
-                onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                maxLength={40}
+                placeholder="填写所在学校名称"
+                value={schoolName}
+                onChange={(event) => setSchoolName(event.target.value)}
               />
             </div>
-            {hint && <p className="form-help">{hint}</p>}
-            {error && (
-              <p className="field-error" style={{ marginTop: 8 }}>
-                {error}
-              </p>
-            )}
-            <button
-              className="primary-button"
-              type="submit"
-              style={{ width: '100%', marginTop: 18 }}
-              disabled={busy}
-            >
-              继续
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={submitInvite} style={{ marginTop: 20 }}>
+          )}
+
+          {mode === 'register' && (
             <div className="form-field">
-              <label htmlFor="login-invite">校园邀请码</label>
+              <label htmlFor="login-campus">校区</label>
               <input
-                id="login-invite"
-                name="invite"
+                id="login-campus"
+                name="campusName"
                 type="text"
-                maxLength={32}
-                placeholder="由校园试点管理员发放"
-                value={invite}
-                onChange={(event) => setInvite(event.target.value)}
+                maxLength={40}
+                placeholder="填写所在校区名称"
+                value={campusName}
+                onChange={(event) => setCampusName(event.target.value)}
               />
-              <p className="form-help">演示邀请码：CAMPUS-2026；校园邀请用户不等于正式学籍实名认证。</p>
+              <p className="form-help">学校与校区仅用于匹配同校同行，不会公开你的完整身份信息。</p>
             </div>
-            {error && (
-              <p className="field-error" style={{ marginTop: 8 }}>
-                {error}
-              </p>
-            )}
-            <button
-              className="primary-button"
-              type="submit"
-              style={{ width: '100%', marginTop: 18 }}
-              disabled={busy}
-            >
-              完成登录
-            </button>
-            <button className="inline-action" type="button" onClick={() => setStep('credentials')}>
-              返回手机号验证
-            </button>
-          </form>
-        )}
+          )}
+
+          <div className="form-field">
+            <label htmlFor="login-password">密码</label>
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              maxLength={64}
+              placeholder={mode === 'login' ? '输入密码' : '至少 8 位'}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          </div>
+
+          {mode === 'register' && (
+            <div className="form-field">
+              <label htmlFor="login-confirm">确认密码</label>
+              <input
+                id="login-confirm"
+                name="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                maxLength={64}
+                placeholder="再次输入密码"
+                value={confirm}
+                onChange={(event) => setConfirm(event.target.value)}
+              />
+            </div>
+          )}
+
+          {error && (
+            <p className="field-error" style={{ marginTop: 8 }}>
+              {error}
+            </p>
+          )}
+
+          <button
+            className="primary-button"
+            type="submit"
+            style={{ width: '100%', marginTop: 18 }}
+            disabled={busy}
+          >
+            {busy ? '处理中…' : mode === 'login' ? '登录' : '注册并登录'}
+          </button>
+
+          <p className="form-help" style={{ marginTop: 12 }}>
+            演示账号：13800138000（陈默）、13900139000（沈一），密码均为 12345678。
+          </p>
+        </form>
 
         <button
           className="inline-action"

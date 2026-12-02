@@ -39,13 +39,6 @@ export const STATIC_CONTRACT_GAPS: ContractGap[] = [
     severity: 'degraded',
   },
   {
-    id: 'received-requests',
-    title: '收到的申请缺少汇总接口',
-    detail:
-      '发起人需要“我收到的待处理申请”,契约只有 GET /trips/{id}/requests;消息中心与我的页需要按行程逐个请求。',
-    severity: 'degraded',
-  },
-  {
     id: 'pagination-total',
     title: '列表不返回总数',
     detail: '大厅需要展示“符合条件的 N 条计划”,契约使用游标分页并明确不返回总数。',
@@ -62,12 +55,6 @@ export const STATIC_CONTRACT_GAPS: ContractGap[] = [
     id: 'anonymous',
     title: '匿名可读范围未声明',
     detail: '大厅对未登录用户公开,但契约未说明 GET /trips 的匿名可见字段、范围与脱敏要求。',
-    severity: 'degraded',
-  },
-  {
-    id: 'notifications',
-    title: '通知响应结构未定义',
-    detail: '消息中心当前由申请状态派生;契约通知矩阵依赖 dedupeKey,但没有通知响应 DTO 与已读状态字段。',
     severity: 'degraded',
   },
 ];

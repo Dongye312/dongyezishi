@@ -68,7 +68,7 @@
 | 大厅页 | `.page.hall-page` | 顶部 masthead + 可滚动 `.hall-scroll` |
 | 详情页 | `.page.detail-page` | 顶部 `.inner-topbar` + `.detail-scroll` + 固定 `.detail-dock` |
 | 二级页 | `.page.route-page` | 顶部 `.inner-topbar` + `.route-content` |
-| 品牌头 | `.masthead` / `.wordmark` / `.masthead-sub` / `.campus-mark` | 仅大厅使用；文案固定「同站走」「同校同行 · 自行叫车」「校园邀请用户」 |
+| 品牌头 | `.masthead` / `.wordmark` / `.masthead-sub` / `.campus-mark` | 仅大厅使用；文案固定「同站走」「同校同行 · 自行叫车」，右侧显示当前用户的校区（未登录显示「校园同行」） |
 | 示例提示 | `.demo-note` | 蓝底浅色提示带；未登录时显示，登录后隐藏 |
 | 底部导航 | `.bottom-nav.global-bottom-nav` / `.nav-item` / `.nav-badge` | 4 项固定顺序：同行大厅 `/`、发布 `/trips/new`、消息 `/messages`、我的 `/me`；当前项 `aria-current="page"`；未读用 `.nav-badge`，>9 显示 `9+` |
 | 二级页头 | `.inner-topbar` / `.topbar-button` / `.topbar-title` | 左返回、中标题、右动作；标题居中 |
@@ -88,7 +88,7 @@
 | `/trips/new` | M04 发布计划 | `NewTripPage` | ✅ 已实现 |
 | `/trips/:id/requests` | M05 申请审批 | `RequestsPage` | ✅ 已实现 |
 | `/trips/:id/chat` | M06 行程群 | `ChatPage` | ✅ 已实现 |
-| `/login` | M07 登录与校园邀请 | `LoginPage` | ✅ 已实现 |
+| `/login` | M07 登录与注册 | `LoginPage` | ✅ 已实现 |
 | `/messages` | M08 消息中心 | `MessagesPage` | ✅ 已实现 |
 | `/me` | M09 我的 | `MePage` | ✅ 已实现 |
 | `/help` | M10 帮助与安全 | `HelpPage` | ✅ 已实现 |
@@ -154,10 +154,10 @@
 
 ## 5. 文案与产品边界
 
-- 统一词汇：同行大厅、同行计划、同行者、发起人、申请、集合点、校园邀请用户。
+- 统一词汇：同行大厅、同行计划、同行者、发起人、申请、集合点、学校、校区。
 - 必须出现的边界说明：详情页、发布页、帮助页、群聊页各至少一处，文案以 `.boundary-note` / `.notice-block` 原文为准。
 - 禁止文案：实名认证、司机、派单、代叫车、平台定价、平台收款、实时定位、车牌、手机号、微信。
-- 校园身份统一表述为「校园邀请用户」，并明确「不是正式学籍实名认证」。
+- 校园身份由用户注册时填写所在学校与校区，不做正式学籍实名认证。
 
 ---
 
@@ -179,10 +179,10 @@
 
 - 路由使用 `HashRouter`，以支持 `dist/index.html` 直接双击打开；路径语义不变。
 - 登录页提供「发起人 / 同行者 / 管理员」三个本地示例入口；均为虚构身份，不请求真实短信或账号。
-- 管理员后台数据、举报处理、邀请码与地点建议开关均为页面内本地状态，刷新后恢复初始示例。
-- 群聊中「同行叫车进度」为本地状态演示，不连接叫车服务。
+- 管理员后台数据、举报处理与地点建议开关均为页面内本地状态，刷新后恢复初始示例。
+- 群聊中「集合卡 · 叫车进度」由发起人手动标记、服务端同步，不连接任何叫车服务。
 - 大厅顶部 `demo-note` 扩展为 API 连接状态提示带：显示实际探测到的端点数量与契约缺口数，点击打开 `BottomSheet` 展示端点探测结果与结构性差异；复用既有 `demo-note` / `plain-list` / `status-tag` / `BottomSheet` 类名，未新增颜色、圆角或字体。该提示带登录后仍显示，因为它描述 API 状态而非示例身份。
-- 登录页按契约路径请求 `/auth/code`、`/auth/verify`、`/invites/redeem`、`/demo/session`；端点返回 404 时回退演示验证码并在页面提示中说明，不静默伪装成功。
+- 登录页使用手机号 + 密码注册/登录，注册时填写学校与校区，按契约路径请求 `/auth/register`、`/auth/login`、`/demo/session`；错误直接展示服务端提示，不静默伪装成功。
 
 ---
 

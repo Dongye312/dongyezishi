@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { PrismaClient } from '@prisma/client';
+import { encryptPhone, hashPassword, hashPhone } from '../apps/api/src/lib/crypto.js';
 
 // 从仓库根目录加载 .env
 for (const candidate of ['.env', '../../.env']) {
@@ -168,22 +169,38 @@ async function main(): Promise<void> {
   }
 
   const users = [
-    { id: USER.chen, name: '陈默', role: 'USER' as const },
-    { id: USER.shen, name: '沈一', role: 'USER' as const },
-    { id: USER.zhou, name: '周舟', role: 'USER' as const },
-    { id: USER.admin, name: '校园管理员', role: 'ADMIN' as const },
+    { id: USER.chen, name: '陈默', role: 'USER' as const, phone: '+8613800138000' },
+    { id: USER.shen, name: '沈一', role: 'USER' as const, phone: '+8613900139000' },
+    { id: USER.zhou, name: '周舟', role: 'USER' as const, phone: '+8613600136000' },
+    { id: USER.admin, name: '校园管理员', role: 'ADMIN' as const, phone: '+8613700137000' },
   ];
   for (const user of users) {
     await prisma.user.upsert({
       where: { id: user.id },
-      update: { displayName: user.name, role: user.role, schoolId: SCHOOL_ID, status: 'ACTIVE' },
+      update: {
+        displayName: user.name,
+        role: user.role,
+        schoolId: SCHOOL_ID,
+        schoolName: '江州大学(试点)',
+        campusName: '主校区',
+        status: 'ACTIVE',
+        phoneHash: hashPhone(user.phone),
+        phoneCiphertext: encryptPhone(user.phone),
+        phoneKeyVersion: 1,
+        passwordHash: hashPassword('12345678'),
+      },
       create: {
         id: user.id,
         schoolId: SCHOOL_ID,
         displayName: user.name,
         role: user.role,
-        inviteLevel: 'CAMPUS',
+        schoolName: '江州大学(试点)',
+        campusName: '主校区',
         status: 'ACTIVE',
+        phoneHash: hashPhone(user.phone),
+        phoneCiphertext: encryptPhone(user.phone),
+        phoneKeyVersion: 1,
+        passwordHash: hashPassword('12345678'),
       },
     });
   }

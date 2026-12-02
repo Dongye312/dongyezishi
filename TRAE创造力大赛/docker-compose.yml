@@ -1,0 +1,47 @@
+# 同站走生产编排:PostgreSQL 16 + API(同源托管前端)
+#
+# 启动:      docker compose up -d --build
+# 首次初始化: docker compose exec api pnpm run prisma:seed   # 会重建演示数据,请勿在有真实数据时执行
+# 局域网访问: 在 .env 中设置 APP_ORIGIN=http://<本机IP>:3000 后重启 api,
+#             否则浏览器的跨域校验会拒绝写请求。
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sameplace
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sameplace_dev}
+      POSTGRES_DB: sameplace
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U sameplace -d sameplace']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    ports:
+      - '5432:5432'
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      DATABASE_URL: postgresql://sameplace:${POSTGRES_PASSWORD:-sameplace_dev}@db:5432/sameplace?schema=public
+      SESSION_SECRET: ${SESSION_SECRET:-please-change-this-session-secret}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - '3000:3000'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/healthz >/dev/null || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  pgdata:

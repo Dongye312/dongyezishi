@@ -52,6 +52,16 @@ export default function RequestsPage() {
   const accepted = requests.filter((request) => request.tripId === trip.id && request.status === 'ACCEPTED');
   const shown = tab === 'pending' ? pending : accepted;
   const confirmRequest = confirmId ? requests.find((request) => request.id === confirmId) : undefined;
+  const canDecide = trip.status === 'RECRUITING';
+  const statusLabel =
+    {
+      RECRUITING: '招募中',
+      LOCKED: '已锁定',
+      IN_PROGRESS: '进行中',
+      COMPLETED: '已完成',
+      CANCELED: '已取消',
+      EXPIRED: '已过期',
+    }[trip.status] ?? trip.status;
 
   const accept = async (requestId: string) => {
     const result = await decide(requestId, 'ACCEPTED');
@@ -105,6 +115,12 @@ export default function RequestsPage() {
           </button>
         </div>
 
+        {!canDecide && (
+          <div className="notice-block warning" style={{ marginTop: 12 }}>
+            行程当前状态为「{statusLabel}」，不能再处理新的申请。
+          </div>
+        )}
+
         {actionError && (
           <div className="notice-block error" style={{ marginTop: 12 }} role="alert">
             {actionError}
@@ -122,7 +138,7 @@ export default function RequestsPage() {
                     <span className="od-fill">
                       <span className="member-name">{request.applicantName}</span>
                       <span className="member-role">
-                        校园邀请用户 · {relativeTime(request.createdAt)}
+                        同行申请人 · {relativeTime(request.createdAt)}
                       </span>
                     </span>
                     <span className={`status-tag ${request.status === 'ACCEPTED' ? 'success' : 'warning'}`}>
@@ -135,6 +151,7 @@ export default function RequestsPage() {
                       <button
                         className="primary-button"
                         type="button"
+                        disabled={!canDecide}
                         onClick={() => {
                           setActionError('');
                           setConfirmId(request.id);
@@ -145,6 +162,7 @@ export default function RequestsPage() {
                       <button
                         className="inline-action danger"
                         type="button"
+                        disabled={!canDecide}
                         onClick={() => void decide(request.id, 'DECLINED')}
                       >
                         拒绝

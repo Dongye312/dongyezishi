@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import type { MeetingCardDto, RideState } from '@sameplace/contracts';
 import BottomSheet from '../components/BottomSheet';
+import MeetingCard from '../components/MeetingCard';
 import PageHeader from '../components/PageHeader';
 import SeatRail from '../components/SeatRail';
 import ServiceNote from '../components/ServiceNote';
@@ -16,7 +18,21 @@ import type { ApplyResult } from '../lib/store';
 
 export default function TripDetailPage() {
   const { tripId } = useParams();
-  const { user, trips, requests, apply, withdraw, pickupPoints } = useDemo();
+  const {
+    user,
+    trips,
+    requests,
+    api,
+    apply,
+    withdraw,
+    pickupPoints,
+    leaveTrip,
+    cancelTrip,
+    startTrip,
+    completeTrip,
+    loadMeetingCard,
+    updateRideStatus,
+  } = useDemo();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -25,6 +41,41 @@ export default function TripDetailPage() {
   const [agreed, setAgreed] = useState(false);
   const [formError, setFormError] = useState('');
   const [result, setResult] = useState<ApplyResult | null>(null);
+  const [busyAction, setBusyAction] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [confirmAction, setConfirmAction] = useState<'leave' | 'cancel' | null>(null);
+  const [meetingCard, setMeetingCard] = useState<MeetingCardDto | null>(null);
+  const [rideBusy, setRideBusy] = useState(false);
+  const [rideError, setRideError] = useState('');
+
+  // 集合卡:仅成员可获取,非成员接口返回 404 时保持为空
+  useEffect(() => {
+    if (!api.datasetReady || !tripId) return;
+    let cancelled = false;
+    const load = async () => {
+      const card = await loadMeetingCard(tripId);
+      if (!cancelled) setMeetingCard(card);
+    };
+    void load();
+    const timer = window.setInterval(() => void load(), 10000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [api.datasetReady, tripId, loadMeetingCard]);
+
+  const handleRideUpdate = async (state: RideState) => {
+    if (!tripId) return;
+    setRideError('');
+    setRideBusy(true);
+    const outcome = await updateRideStatus(tripId, state);
+    setRideBusy(false);
+    if (!outcome.ok) {
+      setRideError(outcome.error ?? '叫车进度没有更新成功，请稍后重试。');
+      return;
+    }
+    setMeetingCard(await loadMeetingCard(tripId));
+  };
 
   const trip = trips.find((item) => item.id === tripId);
 
@@ -86,32 +137,119 @@ export default function TripDetailPage() {
     setResult(await apply(trip.id, message));
   };
 
+  const runAction = async (action: 'leave' | 'cancel' | 'start' | 'complete') => {
+    setActionError('');
+    setBusyAction(true);
+    const handler =
+      action === 'leave'
+        ? leaveTrip
+        : action === 'cancel'
+          ? cancelTrip
+          : action === 'start'
+            ? startTrip
+            : completeTrip;
+    const outcome = await handler(trip.id);
+    setBusyAction(false);
+    if (!outcome.ok) {
+      setActionError(outcome.error ?? '操作没有完成，请稍后重试。');
+    }
+  };
+
   const renderDock = () => {
     if (isOwner) {
+      const canManage = trip.status === 'RECRUITING' || trip.status === 'LOCKED';
+      const inProgress = trip.status === 'IN_PROGRESS';
       return (
         <footer className="detail-dock">
-          <div id="detailSecondaryAction" style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-            <Link className="secondary-button" to={`/trips/${trip.id}/requests`} style={{ flex: 1 }}>
-              管理申请{pendingCount > 0 ? `（${pendingCount}）` : ''}
+          {canManage ? (
+            <>
+              <div id="detailSecondaryAction" style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                <Link className="secondary-button" to={`/trips/${trip.id}/requests`} style={{ flex: 1 }}>
+                  管理申请{pendingCount > 0 ? `（${pendingCount}）` : ''}
+                </Link>
+                <button
+                  className="primary-button"
+                  type="button"
+                  style={{ flex: 1 }}
+                  disabled={busyAction}
+                  onClick={() => void runAction('start')}
+                >
+                  确认出发
+                </button>
+              </div>
+              <button
+                className="inline-action danger"
+                type="button"
+                disabled={busyAction}
+                onClick={() => setConfirmAction('cancel')}
+              >
+                取消这次同行
+              </button>
+              <p className="dock-hint">确认出发后停止招募，行程群持续可用</p>
+            </>
+          ) : inProgress ? (
+            <>
+              <div id="detailSecondaryAction" style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                <Link className="secondary-button" to={`/trips/${trip.id}/chat`} style={{ flex: 1 }}>
+                  进入行程群
+                </Link>
+                <button
+                  className="primary-button"
+                  type="button"
+                  style={{ flex: 1 }}
+                  disabled={busyAction}
+                  onClick={() => void runAction('complete')}
+                >
+                  结束行程
+                </button>
+              </div>
+              <p className="dock-hint">到齐后可结束行程，结束后群聊转为只读</p>
+            </>
+          ) : (
+            <Link className="secondary-button" to={`/trips/${trip.id}/chat`} style={{ width: '100%' }}>
+              查看行程群记录
             </Link>
-            <button className="inline-action" type="button" disabled style={{ flex: 1 }}>
-              编辑计划
-            </button>
-          </div>
-          <p className="dock-hint">发起人确认后，才会开放站内群聊</p>
+          )}
+          {actionError && (
+            <p className="field-error" style={{ marginTop: 8 }}>
+              {actionError}
+            </p>
+          )}
         </footer>
       );
     }
 
     if (isMember) {
+      const canLeave = trip.status === 'RECRUITING' || trip.status === 'LOCKED';
       return (
         <footer className="detail-dock">
           <div id="detailSecondaryAction" style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
             <Link className="secondary-button" to={`/trips/${trip.id}/chat`} style={{ flex: 1 }}>
               进入行程群
             </Link>
+            {canLeave && (
+              <button
+                className="inline-action danger"
+                type="button"
+                disabled={busyAction}
+                onClick={() => setConfirmAction('leave')}
+              >
+                退出同行
+              </button>
+            )}
           </div>
-          <p className="dock-hint">请在站内确认集合安排，不分享私人联系方式</p>
+          <p className="dock-hint">
+            {canLeave
+              ? '退出后余位会释放，请提前在行程群说明'
+              : trip.status === 'IN_PROGRESS'
+                ? '行程进行中，请在行程群确认集合与叫车'
+                : '行程已结束，群聊只读'}
+          </p>
+          {actionError && (
+            <p className="field-error" style={{ marginTop: 8 }}>
+              {actionError}
+            </p>
+          )}
         </footer>
       );
     }
@@ -399,6 +537,21 @@ export default function TripDetailPage() {
           </div>
         </section>
 
+        {(isOwner || isMember) && (
+          <section className="section">
+            <h2 className="section-heading">
+              集合卡 <span className="section-kicker">集合信息与叫车进度</span>
+            </h2>
+            <MeetingCard
+              card={meetingCard}
+              canEdit={isOwner && trip.status === 'IN_PROGRESS'}
+              busy={rideBusy}
+              error={rideError}
+              onUpdate={(state) => void handleRideUpdate(state)}
+            />
+          </section>
+        )}
+
         <section className="section">
           <h2 className="section-heading">
             同行席位 <span className="section-kicker">最多 {trip.capacity} 位同行者</span>
@@ -493,6 +646,35 @@ export default function TripDetailPage() {
       </div>
 
       {renderDock()}
+
+      <BottomSheet
+        open={confirmAction !== null}
+        title={confirmAction === 'cancel' ? '取消这次同行？' : '退出这次同行？'}
+        onClose={() => setConfirmAction(null)}
+      >
+        <p className="route-lead">
+          {confirmAction === 'cancel'
+            ? '取消后所有已通过成员都会收到通知，待处理申请将失效，且无法恢复。'
+            : '退出后你的名额会释放，发起人和其他成员会收到通知。'}
+        </p>
+        <div className="plain-list" style={{ marginTop: 16 }}>
+          <button
+            className="primary-button"
+            type="button"
+            disabled={busyAction}
+            onClick={() => {
+              const action = confirmAction;
+              setConfirmAction(null);
+              if (action) void runAction(action);
+            }}
+          >
+            {confirmAction === 'cancel' ? '确认取消行程' : '确认退出同行'}
+          </button>
+          <button className="secondary-button" type="button" onClick={() => setConfirmAction(null)}>
+            再想想
+          </button>
+        </div>
+      </BottomSheet>
 
       <BottomSheet open={sheetOpen} title="申请加入" onClose={() => setSheetOpen(false)}>
         {renderSheet()}

@@ -58,10 +58,7 @@ enum UserRole {
   OPERATOR
 }
 
-enum UserInviteLevel {
-  NONE
-  CAMPUS
-}
+
 
 enum UserStatus {
   ACTIVE
@@ -122,7 +119,6 @@ model School {
 
   pickupPoints PickupPoint[]
   destinations Destination[]
-  inviteCodes  InviteCode[]
   users        User[]
   trips        Trip[]
 }
@@ -167,36 +163,6 @@ model DestinationAlias {
   @@unique([schoolId, normalizedAlias])
 }
 
-// ===== 邀请码 =====
-
-model InviteCode {
-  id        String   @id @default(uuid())
-  schoolId  String
-  school    School   @relation(fields: [schoolId], references: [id])
-  codeHash  String   @unique
-  expiresAt DateTime
-  maxUses   Int      @default(10)
-  usedCount Int      @default(0)
-  status    String   @default("ACTIVE")
-  createdAt DateTime @default(now())
-
-  redemptions InviteRedemption[]
-
-  @@index([schoolId, status])
-}
-
-model InviteRedemption {
-  id           String   @id @default(uuid())
-  inviteCodeId String
-  userId       String
-  redeemedAt   DateTime @default(now())
-
-  inviteCode InviteCode @relation(fields: [inviteCodeId], references: [id])
-  user       User       @relation(fields: [userId], references: [id])
-
-  @@unique([inviteCodeId, userId])
-}
-
 // ===== 用户与认证 =====
 
 model User {
@@ -206,18 +172,17 @@ model User {
   phoneCiphertext String?
   phoneHash       String?         @unique
   phoneKeyVersion Int?
+  passwordHash    String?
   displayName     String
   avatarUrl       String?
-  inviteLevel     UserInviteLevel @default(NONE)
+  schoolName      String?
+  campusName      String?
   role            UserRole        @default(USER)
   status          UserStatus      @default(ACTIVE)
   createdAt       DateTime        @default(now())
 
   // 认证
   authSessions AuthSession[]
-
-  // 邀请
-  redemptions InviteRedemption[]
 
   // 行程
   ownedTrips    Trip[]          @relation("TripOwner")
@@ -233,19 +198,6 @@ model User {
   events        ProductEvent[]
 
   @@index([schoolId, status])
-}
-
-model OtpChallenge {
-  id           String    @id @default(uuid())
-  phoneHash    String
-  codeHash     String
-  purpose      String    @default("LOGIN")
-  attemptCount Int       @default(0)
-  expiresAt    DateTime
-  consumedAt   DateTime?
-  createdAt    DateTime  @default(now())
-
-  @@index([phoneHash, createdAt])
 }
 
 model AuthSession {

@@ -24,8 +24,8 @@ function timeMatches(start: string, filter: TimeFilter): boolean {
 }
 
 export default function HomePage() {
-  const { trips, pickupPoints } = useDemo();
-  const [dateFilter, setDateFilter] = useState<DateFilter>('tomorrow');
+  const { user, trips, pickupPoints } = useDemo();
+  const [dateFilter, setDateFilter] = useState<DateFilter>('all');
   const [keyword, setKeyword] = useState('');
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
   const [meetupFilter, setMeetupFilter] = useState('all');
@@ -49,7 +49,7 @@ export default function HomePage() {
   }, [trips, dateFilter, keyword, timeFilter, meetupFilter]);
 
   const clearFilters = () => {
-    setDateFilter('tomorrow');
+    setDateFilter('all');
     setKeyword('');
     setTimeFilter('all');
     setMeetupFilter('all');
@@ -66,7 +66,9 @@ export default function HomePage() {
             <span className="wordmark">同站走</span>
             <span className="masthead-sub">同校同行 · 自行叫车</span>
           </div>
-          <span className="campus-mark">校园邀请用户</span>
+          <span className="campus-mark">
+            {user ? user.campusName ?? user.schoolName ?? '校园用户' : '校园同行'}
+          </span>
         </div>
         <ApiStatusBanner />
       </header>

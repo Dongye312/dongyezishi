@@ -1,4 +1,5 @@
 import type {
+  DemoNotification,
   DemoUser,
   DemoTrip,
   DestinationSuggestion,
@@ -215,6 +216,7 @@ export interface ServerDataset {
   user: DemoUser | null;
   trips: DemoTrip[];
   requests: JoinRequest[];
+  notifications: DemoNotification[];
   pickupPoints: PickupPoint[];
   destinations: DestinationSuggestion[];
 }
@@ -377,18 +379,36 @@ function mapRequest(raw: unknown): JoinRequest {
   };
 }
 
+function mapNotification(raw: unknown): DemoNotification {
+  const value = (raw ?? {}) as Record<string, unknown>;
+  const id = String(value.id ?? '');
+  if (!id) throw new ContractMismatchError('通知', ['id']);
+  return {
+    id,
+    type: String(value.type ?? 'UNKNOWN'),
+    tripId: typeof value.tripId === 'string' ? value.tripId : undefined,
+    title: String(value.title ?? '同行动态'),
+    body: String(value.body ?? ''),
+    readAt: typeof value.readAt === 'string' ? value.readAt : undefined,
+    createdAt:
+      typeof value.createdAt === 'string' ? value.createdAt : new Date().toISOString(),
+  };
+}
+
 export async function fetchServerDataset(): Promise<ServerDataset> {
   const meBody = await rawRequest(`${API_PREFIX}/me`).catch((error: unknown) => {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;
   });
 
-  const [tripsBody, destinationsBody, myTripsBody, myRequestsBody] = await Promise.all([
-    rawRequest(`${API_PREFIX}/trips`),
-    rawRequest(`${API_PREFIX}/destinations`),
-    meBody ? rawRequest(`${API_PREFIX}/me/trips`) : Promise.resolve(null),
-    meBody ? rawRequest(`${API_PREFIX}/me/requests`) : Promise.resolve(null),
-  ]);
+  const [tripsBody, destinationsBody, myTripsBody, myRequestsBody, notificationsBody] =
+    await Promise.all([
+      rawRequest(`${API_PREFIX}/trips`),
+      rawRequest(`${API_PREFIX}/destinations`),
+      meBody ? rawRequest(`${API_PREFIX}/me/trips`) : Promise.resolve(null),
+      meBody ? rawRequest(`${API_PREFIX}/me/requests`) : Promise.resolve(null),
+      meBody ? rawRequest(`${API_PREFIX}/me/notifications`) : Promise.resolve(null),
+    ]);
 
   const userValue = meBody ? unwrap<Record<string, unknown>>(meBody) : null;
   const user: DemoUser | null = userValue
@@ -408,11 +428,10 @@ export async function fetchServerDataset(): Promise<ServerDataset> {
   const trips = Array.from(tripMap.values());
 
   const requests: JoinRequest[] = listOf(myRequestsBody, ['requests', 'items']).map(mapRequest);
-  const ownedIds = trips.filter((trip) => trip.ownerId === user?.id).map((trip) => trip.id);
-  for (const tripId of ownedIds) {
-    const body = await rawRequest(`${API_PREFIX}/trips/${tripId}/requests`).catch(() => null);
-    if (body) requests.push(...listOf(body, ['requests', 'items']).map(mapRequest));
-  }
+  const notifications: DemoNotification[] = listOf(notificationsBody, [
+    'notifications',
+    'items',
+  ]).map(mapNotification);
 
   const destinations = listOf(destinationsBody, ['destinations', 'items']).map((raw) => {
     const value = (raw ?? {}) as Record<string, unknown>;
@@ -445,23 +464,23 @@ export async function fetchServerDataset(): Promise<ServerDataset> {
     throw new ContractMismatchError('集合点', ['pickupPoints(缺少 /pickup-points 契约端点)']);
   }
 
-  return { user, trips, requests, pickupPoints, destinations };
+  return { user, trips, requests, notifications, pickupPoints, destinations };
 }
 
 // ===== 写接口 =====
-
-export interface ApiAuthResult {
-  transport: 'api' | 'demo';
-  note?: string;
-  challengeId?: string;
-  devCode?: string;
-}
 
 export async function postJson<T>(path: string, body: unknown, headers: Record<string, string> = {}): Promise<T> {
   return rawRequest(`${API_PREFIX}${path}`, {
     method: 'POST',
     body: JSON.stringify(body ?? {}),
     headers,
+  }).then((payload) => unwrap<T>(payload));
+}
+
+export async function patchJson<T>(path: string, body: unknown): Promise<T> {
+  return rawRequest(`${API_PREFIX}${path}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body ?? {}),
   }).then((payload) => unwrap<T>(payload));
 }
 
