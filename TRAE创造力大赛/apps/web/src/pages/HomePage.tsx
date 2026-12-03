@@ -15,6 +15,23 @@ const TIME_OPTIONS: Array<{ value: TimeFilter; label: string }> = [
   { value: 'afternoon', label: '13:00 以后' },
 ];
 
+/** 位置匹配:忽略空白、大小写和常见标点,支持双向包含 */
+function placeMatches(query: string, ...targets: Array<string | undefined>): boolean {
+  const normalize = (value: string) =>
+    value
+      .toLocaleLowerCase()
+      .replace(/[\s,，。.、·\-—_\/\\()（）【】[\]]/g, '');
+  const normalizedQuery = normalize(query);
+  if (!normalizedQuery) return true;
+  return targets.some((target) => {
+    const normalizedTarget = normalize(target ?? '');
+    return (
+      normalizedTarget.length > 0 &&
+      (normalizedTarget.includes(normalizedQuery) || normalizedQuery.includes(normalizedTarget))
+    );
+  });
+}
+
 function timeMatches(start: string, filter: TimeFilter): boolean {
   if (filter === 'all') return true;
   const minutes = Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5));
@@ -24,35 +41,28 @@ function timeMatches(start: string, filter: TimeFilter): boolean {
 }
 
 export default function HomePage() {
-  const { user, trips, pickupPoints } = useDemo();
+  const { user, trips } = useDemo();
   const [dateFilter, setDateFilter] = useState<DateFilter>('all');
   const [keyword, setKeyword] = useState('');
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
-  const [meetupFilter, setMeetupFilter] = useState('all');
+  const [meetupQuery, setMeetupQuery] = useState('');
 
   const visibleTrips = useMemo(() => {
     const targetDate = dateFilter === 'after' ? addDaysISO(2) : addDaysISO(1);
-    const query = keyword.trim().toLocaleLowerCase();
     return trips
       .filter((trip) => trip.status === 'RECRUITING' || trip.status === 'LOCKED')
       .filter((trip) => (dateFilter === 'all' ? true : trip.date === targetDate))
-      .filter(
-        (trip) =>
-          query === '' ||
-          `${trip.destinationName} ${trip.destinationDetail ?? ''}`
-            .toLocaleLowerCase()
-            .includes(query),
-      )
+      .filter((trip) => placeMatches(keyword, trip.destinationName, trip.destinationDetail))
       .filter((trip) => timeMatches(trip.startTime, timeFilter))
-      .filter((trip) => meetupFilter === 'all' || trip.pickupPointId === meetupFilter)
+      .filter((trip) => placeMatches(meetupQuery, trip.pickupPointName))
       .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`));
-  }, [trips, dateFilter, keyword, timeFilter, meetupFilter]);
+  }, [trips, dateFilter, keyword, timeFilter, meetupQuery]);
 
   const clearFilters = () => {
     setDateFilter('all');
     setKeyword('');
     setTimeFilter('all');
-    setMeetupFilter('all');
+    setMeetupQuery('');
   };
 
   const scope = dateFilter === 'all' ? '全部日期' : fullDateLabel(dateFilter === 'after' ? addDaysISO(2) : addDaysISO(1));
@@ -130,19 +140,15 @@ export default function HomePage() {
               <span className="filter-label" hidden>
                 集合点
               </span>
-              <select
+              <input
                 className="filter-control"
-                aria-label="校园集合点"
-                value={meetupFilter}
-                onChange={(event) => setMeetupFilter(event.target.value)}
-              >
-                <option value="all">全部集合点</option>
-                {pickupPoints.map((point) => (
-                  <option key={point.id} value={point.id}>
-                    {point.name}
-                  </option>
-                ))}
-              </select>
+                type="search"
+                autoComplete="off"
+                aria-label="集合点，可自由输入"
+                placeholder="集合点，如：东门"
+                value={meetupQuery}
+                onChange={(event) => setMeetupQuery(event.target.value)}
+              />
             </label>
           </div>
 

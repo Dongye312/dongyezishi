@@ -52,7 +52,9 @@ export default function RequestsPage() {
   const accepted = requests.filter((request) => request.tripId === trip.id && request.status === 'ACCEPTED');
   const shown = tab === 'pending' ? pending : accepted;
   const confirmRequest = confirmId ? requests.find((request) => request.id === confirmId) : undefined;
-  const canDecide = trip.status === 'RECRUITING';
+  const startAt = new Date(`${trip.date}T${trip.startTime}:00+08:00`).getTime();
+  const windowStarted = Number.isFinite(startAt) && startAt <= Date.now();
+  const canDecide = trip.status === 'RECRUITING' && !windowStarted;
   const statusLabel =
     {
       RECRUITING: '招募中',
@@ -67,7 +69,9 @@ export default function RequestsPage() {
     const result = await decide(requestId, 'ACCEPTED');
     if (!result.ok) {
       setActionError(
-        result.error === 'FULL' ? '就在刚才，这趟同行已满员。当前申请没有通过。' : '操作没有完成，请稍后重试。',
+        result.error === 'FULL'
+          ? '就在刚才，这趟同行已满员。当前申请没有通过。'
+          : result.message ?? '操作没有完成，请稍后重试。',
       );
       setConfirmId(null);
       return;
@@ -117,7 +121,9 @@ export default function RequestsPage() {
 
         {!canDecide && (
           <div className="notice-block warning" style={{ marginTop: 12 }}>
-            行程当前状态为「{statusLabel}」，不能再处理新的申请。
+            {windowStarted && trip.status === 'RECRUITING'
+              ? '出发时间窗已开始，不能再处理新的申请。'
+              : `行程当前状态为「${statusLabel}」，不能再处理新的申请。`}
           </div>
         )}
 

@@ -35,7 +35,7 @@ function activeTabFor(pathname: string): string {
   if (pathname === '/trips/new') return 'publish';
   if (pathname === '/messages') return 'messages';
   if (pathname === '/' || pathname.startsWith('/trips/')) return 'hall';
-  if (['/me', '/login', '/help', '/admin'].includes(pathname)) return 'me';
+  if (['/me', '/login', '/help'].includes(pathname)) return 'me';
   return 'none';
 }
 

@@ -37,6 +37,11 @@ function describeNotification(
         title: '申请未通过',
         body: destinationName ? `${destinationName} · 可以查看其他同行计划` : '可以查看其他同行计划',
       };
+    case 'REQUEST_EXPIRED':
+      return {
+        title: '申请已过期',
+        body: destinationName ? `${destinationName} · 出发时间已到` : '出发时间已到',
+      };
     case 'REQUEST_WITHDRAWN':
       return {
         title: '同行者撤回了申请',

@@ -8,9 +8,3 @@ export const DEMO_USER = { id: 'u_me', name: '陈默', phone: '+8613800138000' }
 
 export const DEMO_TRAVELER = { id: 'u_shen', name: '沈一', phone: '+8613900139000' } as const;
 
-export const DEMO_ADMIN = {
-  id: 'u_admin',
-  name: '校园管理员',
-  phone: '+8613700137000',
-  isAdmin: true,
-} as const;

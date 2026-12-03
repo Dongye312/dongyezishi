@@ -469,7 +469,6 @@
     .ride-status strong, .ride-status small { display: block; }
     .ride-status strong { font-size: 13px; line-height: 19px; }
     .ride-status small { margin-top: 2px; color: var(--ink-500); font-size: 11px; line-height: 16px; }
-    .admin-tabs { margin-bottom: 14px; }
     .soft-divider { height: 1px; margin: 20px 0; border: 0; background: #dce2e5; }
     .toast { z-index: 50; }
 
@@ -548,7 +547,7 @@
             <span class="wordmark">同站走</span>
             <span class="masthead-sub">同校同行 · 自行叫车</span>
           </div>
-          <span class="campus-mark">校园邀请用户</span>
+          <span class="campus-mark">校园用户</span>
         </div>
         <div class="demo-note">示例模式 · 以下姓名、行程和次数均为虚构</div>
       </header>
@@ -656,7 +655,7 @@
             <div class="seat-person-labels" aria-hidden="true"><span>发起人</span><span>已加入</span><span>可申请</span><span>可申请</span></div>
           </div>
           <div class="members" style="margin-top:10px">
-            <div class="member-row"><span class="member-initial">林</span><span class="od-fill"><span class="member-name">林清和</span><span class="member-role">发起人 · 校园邀请用户</span></span><span class="member-status">发起计划</span></div>
+            <div class="member-row"><span class="member-initial">林</span><span class="od-fill"><span class="member-name">林清和</span><span class="member-role">发起人 · 校园用户</span></span><span class="member-status">发起计划</span></div>
             <div class="member-row"><span class="member-initial joined">沈</span><span class="od-fill"><span class="member-name">沈禾</span><span class="member-role">已加入同行</span></span><span class="member-status">已通过</span></div>
           </div>
         </section>
@@ -674,7 +673,7 @@
           <h2 class="section-heading">计划发起人</h2>
           <div class="organizer">
             <span class="member-initial">林</span>
-            <span class="organizer-details"><span class="organizer-name" id="organizerName">林清和</span><span class="organizer-proof">校园邀请用户 · 不是正式学籍实名认证</span></span>
+            <span class="organizer-details"><span class="organizer-name" id="organizerName">林清和</span><span class="organizer-proof">校园用户 · 不是正式学籍实名认证</span></span>
             <span class="initiated-count">公开发起<br><strong id="initiatedCount" style="color:var(--ink-950);font-size:14px;line-height:20px">3 次</strong></span>
           </div>
         </section>
@@ -729,19 +728,16 @@
       const state = {
         sessionActive: false,
         loginStep: "credentials",
-        isAdmin: false,
         applicant: "周同学",
         initials: "周",
         activeTab: "hall",
         myTab: "created",
         messageTab: "all",
-        adminTab: "reports",
         published: [],
         submitted: [],
         dismissed: [],
         joinDrafts: {},
         publishDraft: null,
-        reportSent: false,
         notifications: [
           { id: `request-trip-2-${encodeURIComponent("体验同学")}`, type: "request", group: "今天", title: "林清和申请加入你的同行", copy: "北门 → 市人民医院新院区 · 留言：我会提前十分钟到集合点。", time: "2 分钟前", route: "/trips/trip-2/requests", unread: true, read: false, icon: "申", account: "周同学" },
           { id: `application-result-trip-2-${encodeURIComponent("体验同学")}`, type: "request", group: "今天", title: "申请已提交，等待发起人确认", copy: "北门 → 市人民医院新院区 · 通过后才开放行程群", time: "2 分钟前", route: "/trips/trip-2/application", unread: false, read: true, icon: "申", account: "体验同学" },
@@ -785,7 +781,7 @@
       };
       const getTrip = (id) => trips.find((trip) => trip.id === id) || state.published.find((trip) => trip.id === id);
       const availableTrips = () => [...trips.filter((trip) => trip.date === "tomorrow"), ...state.published];
-      const statusFor = (trip) => trip.recruiting === false ? "已停止招募" : trip.occupied >= (trip.capacity || 4) ? "已满员" : `还差 ${(trip.capacity || 4) - trip.occupied} 人`;
+      const statusFor = (trip) => trip.occupied >= (trip.capacity || 4) ? "已满员" : `还差 ${(trip.capacity || 4) - trip.occupied} 人`;
 
       const showToast = (message) => {
         toast.textContent = message;
@@ -811,14 +807,14 @@
         return hash.startsWith("/") ? hash : `/${hash}`;
       };
 
-      const requiresSession = (route) => ["/me", "/admin"].includes(route.split("?")[0]) || /^\/trips\/[^/]+(?:\/(?:requests|chat|application))$/.test(route.split("?")[0]) || /^\/trips\/[^/]+\?join=1$/.test(route);
+      const requiresSession = (route) => ["/me"].includes(route.split("?")[0]) || /^\/trips\/[^/]+(?:\/(?:requests|chat|application))$/.test(route.split("?")[0]) || /^\/trips\/[^/]+\?join=1$/.test(route);
       const loginRouteFor = (route) => `/login?returnTo=${encodeURIComponent(route)}`;
       const returnToForLogin = (route) => {
         const query = route.split("?")[1] || "";
         const returnTo = new URLSearchParams(query).get("returnTo") || "/me";
         const safeReturnTo = returnTo.startsWith("/") && !returnTo.startsWith("//") && returnTo.split("?")[0] !== "/login" ? returnTo : "/me";
         if (["/trips/new", "/messages"].includes(safeReturnTo.split("?")[0])) return safeReturnTo;
-        return requiresSession(safeReturnTo) ? safeReturnTo : safeReturnTo === "/admin" && state.isAdmin ? "/admin" : "/me";
+        return requiresSession(safeReturnTo) ? safeReturnTo : "/me";
       };
 
       const saveCurrentScroll = () => {
@@ -910,7 +906,7 @@
         if (cleanRoute === "/trips/new") return "publish";
         if (cleanRoute === "/" || /^\/trips\/[^/]+(?:\/(?:requests|chat))?$/.test(cleanRoute) || /^\/trips\/[^/]+\?join=1$/.test(route)) return "hall";
         if (cleanRoute === "/messages") return "messages";
-        if (["/me", "/login", "/admin", "/help"].includes(cleanRoute)) return "me";
+        if (["/me", "/login", "/help"].includes(cleanRoute)) return "me";
         return null;
       };
 
@@ -977,7 +973,7 @@
         const detailRail = document.querySelector(".detail-seat-wrap .seat-rail");
         detailRail.outerHTML = seatsMarkup(trip);
         document.querySelector(".members").innerHTML = [
-          `<div class="member-row"><span class="member-initial">${escapeHTML(trip.initial)}</span><span class="od-fill"><span class="member-name">${escapeHTML(trip.organizer)}</span><span class="member-role">发起人 · 校园邀请用户</span></span><span class="member-status">发起计划</span></div>`,
+          `<div class="member-row"><span class="member-initial">${escapeHTML(trip.initial)}</span><span class="od-fill"><span class="member-name">${escapeHTML(trip.organizer)}</span><span class="member-role">发起人 · 校园用户</span></span><span class="member-status">发起计划</span></div>`,
           ...trip.joined.map((person) => `<div class="member-row"><span class="member-initial joined">${escapeHTML(person.initial)}</span><span class="od-fill"><span class="member-name">${escapeHTML(person.name)}</span><span class="member-role">已加入同行</span></span><span class="member-status">已通过</span></div>`)
         ].join("");
         document.querySelector(".seat-person-labels").innerHTML = Array.from({ length: capacity }, (_, index) => `<span>${index === 0 ? "发起人" : index < trip.occupied ? "已加入" : "可申请"}</span>`).join("");
@@ -989,11 +985,11 @@
         const alreadyMember = state.sessionActive && ((trip.kind === "created" && (trip.account || trip.organizer) === state.applicant) || trip.joined.some((person) => (person.account || person.name) === state.applicant));
         const hasSubmitted = state.submitted.some((item) => item.id === trip.id && item.account === state.applicant);
         apply.disabled = trip.occupied >= capacity || trip.recruiting === false;
-        apply.textContent = trip.recruiting === false ? "已停止招募" : trip.occupied >= capacity ? "同行已满员" : hasSubmitted ? "等待发起人确认" : alreadyMember ? "查看行程" : "申请加入";
+        apply.textContent = trip.occupied >= capacity ? "同行已满员" : hasSubmitted ? "等待发起人确认" : alreadyMember ? "查看行程" : "申请加入";
         const secondary = document.getElementById("detailSecondaryAction");
         if (state.sessionActive && trip.kind === "created" && (trip.account || trip.organizer) === state.applicant) {
           secondary.hidden = false;
-          secondary.innerHTML = `<button class="secondary-button" type="button" data-route="/trips/${encodeURIComponent(trip.id)}/requests">管理申请</button><button class="inline-action" type="button" data-action="edit-trip">编辑计划</button>`;
+          secondary.innerHTML = `<button class="secondary-button" type="button" data-route="/trips/${encodeURIComponent(trip.id)}/requests">管理申请</button>`;
           apply.hidden = true;
         } else if (alreadyMember) {
           secondary.hidden = false;
@@ -1004,7 +1000,7 @@
           secondary.innerHTML = "";
           apply.hidden = false;
         }
-        document.querySelector(".dock-hint").textContent = trip.recruiting === false ? "发起人已停止招募，可以查看其他同行计划" : trip.occupied >= capacity ? "当前没有开放席位，可返回查看其他计划" : "发起人确认后，才会开放站内群聊";
+        document.querySelector(".dock-hint").textContent = trip.occupied >= capacity ? "当前没有开放席位，可返回查看其他计划" : "发起人确认后，才会开放站内群聊";
         detailScroll.scrollTop = 0;
       };
 
@@ -1108,24 +1104,20 @@
             : application?.status === "accepted" || trip.joined.some((person) => (person.account || person.name) === state.applicant)
               ? button("进入行程群", `/trips/${trip.id}/chat`, "inline-action")
               : button(application?.status === "rejected" ? "查看结果" : "查看申请", `/trips/${trip.id}/application`, "inline-action");
-          const hasPending = trip.applications?.some((application) => application.status === "pending");
           const secondaryAction = trip.kind === "created" && (trip.account || trip.organizer) === state.applicant
-            ? hasPending ? `<button class="inline-action danger" type="button" data-action="stop-recruiting" data-trip-id="${escapeHTML(trip.id)}">停止招募</button>` : button("行程详情", `/trips/${trip.id}`, "inline-action")
-            : trip.joined.some((person) => (person.account || person.name) === state.applicant)
-              ? ""
-              : "";
+            ? button("行程详情", `/trips/${trip.id}`, "inline-action")
+            : "";
           return `<article class="my-trip"><div>${credentialMarkup(trip, true)}</div><div class="my-trip-actions">${mainAction}${secondaryAction}</div></article>`;
         }).join("")}</div>` : empty(state.myTab === "created" ? "还没有发布计划" : "还没有加入同行", state.myTab === "created" ? "写清路线与出发时间，让同校同学找到你的计划。" : "从同行大厅找到合适的计划，提交申请后在这里查看进度。", state.myTab === "created" ? "发布计划" : "去同行大厅", state.myTab === "created" ? "/trips/new" : "/");
         const settings = `<div class="setting-list">
           <button class="setting-row" type="button" data-route="/messages"><span>消息中心 <strong class="settings-badge" id="settingsUnreadBadge" hidden></strong><small>申请提醒与行程变化</small></span></button>
-          <button class="setting-row" type="button" data-route="/help"><span>帮助与安全<small>出行边界、举报与求助方式</small></span></button>
+          <button class="setting-row" type="button" data-route="/help"><span>帮助与安全<small>出行边界与求助方式</small></span></button>
           <button class="setting-row" type="button" data-action="export"><span>个人信息导出<small>查看可导出的示例数据说明</small></span></button>
           <button class="setting-row" type="button" data-action="privacy"><span>隐私政策<small>本地演示，不收集或上传数据</small></span></button>
           <button class="setting-row" type="button" data-action="delete-account"><span>删除账号<small>演示确认流程，不会删除真实账户</small></span></button>
           <button class="setting-row" type="button" data-action="logout"><span>退出登录<small>返回示例体验入口</small></span></button>
-          ${state.isAdmin ? `<button class="setting-row" type="button" data-route="/admin"><span>管理后台<small>管理员示例入口 · 模拟数据</small></span></button>` : ""}
         </div>`;
-        return `<div class="profile-band"><span class="profile-initial">${escapeHTML(state.initials)}</span><span class="od-fill"><span class="member-name">${escapeHTML(state.applicant)}</span><span class="profile-meta">校园邀请用户 <span aria-hidden="true">·</span> 示例账号</span></span><span class="status-tag success">体验中</span></div>
+        return `<div class="profile-band"><span class="profile-initial">${escapeHTML(state.initials)}</span><span class="od-fill"><span class="member-name">${escapeHTML(state.applicant)}</span><span class="profile-meta">校园用户 <span aria-hidden="true">·</span> 示例账号</span></span><span class="status-tag success">体验中</span></div>
           <div class="my-overview" aria-label="我的同行概况"><div class="my-overview-item"><strong>${owned.length}</strong><span>我发布的计划</span></div><div class="my-overview-item"><strong>${joined.length}</strong><span>我加入的同行</span></div></div>
           <section class="route-section"><div class="my-list-heading"><h2 class="route-heading">我的行程</h2><span>本地示例记录</span></div><div class="segmented my-tabs" aria-label="我的行程分类"><button class="segment" data-my-tab="created" aria-pressed="${state.myTab === "created"}">我发布的 <span class="tab-count">${owned.length}</span></button><button class="segment" data-my-tab="joined" aria-pressed="${state.myTab === "joined"}">我加入的 <span class="tab-count">${joined.length}</span></button></div><div style="margin-top:12px">${myTrips}</div></section>
           <h2 class="setting-heading">账号与帮助</h2>${settings}`;
@@ -1134,7 +1126,7 @@
       const pageNewTrip = () => `${state.sessionActive ? "" : demoPreviewNotice("/trips/new")}<div class="publish-intro"><p class="route-lead">把路线与时间写清楚，让同校同学快速判断是否合适。</p><div class="publish-progress"><span>发布信息</span><strong id="publishProgressLabel">已填写 0 / 5 项</strong></div><div class="publish-progress-track" aria-hidden="true"><div class="publish-progress-fill" id="publishProgressFill"></div></div></div>
         <form id="publishForm" novalidate>
           <section class="form-section" data-publish-section="route"><h2><span class="form-step">1</span>路线</h2>
-          ${formField("校园集合点", `<select id="publishMeetup" name="meetup" required><option value="">请选择校园集合点</option><option>东门</option><option>北门</option><option>南门</option><option>其他校内地点</option></select>`, "集合点以文字确认，不使用地图定位。")}
+          ${formField("集合点", `<input id="publishMeetup" name="meetup" type="text" maxlength="40" placeholder="例如：东门便利店门口" required>`, "可自行填写校内集合地点，不需要地图定位。")}
             <div class="form-field"><label for="publishDestination">目的地</label><input id="publishDestination" name="destination" type="text" autocomplete="off" maxlength="80" placeholder="可输入任意地点" required><p class="form-help">可手动输入任意地点；建议仅用于补全文字，不限制发布范围。</p><div id="publishSuggestions"></div></div>
             ${formField("具体位置（可选）", `<input id="publishDestinationDetail" name="destinationDetail" type="text" maxlength="60" placeholder="院区、楼层或入口等，最多 60 字">`)}
             ${formField("集合补充说明", `<input id="publishMeetupNote" name="meetupNote" type="text" maxlength="80" placeholder="例如：便利店门口">`)}
@@ -1190,7 +1182,7 @@
           ${formField("给发起人留言", `<textarea name="joinNote" maxlength="80" placeholder="介绍你的到达安排，不要填写联系方式" required></textarea>`, "最多 80 字，请勿留下手机号或社交账号。")}
           <label class="plain-row" style="margin-top:14px;align-items:flex-start"><input type="checkbox" name="arrivalConfirm" required style="width:20px;min-height:20px;margin:2px 0 0"><span class="plain-row-main"><span class="plain-row-title">我可以最晚 ${escapeHTML(trip.arrival)} 到达</span><span class="plain-row-copy">请按自己的实际情况确认。</span></span></label>
           <div style="margin-top:14px">${boundary}</div><div id="joinFeedback" aria-live="polite" style="margin-top:12px"></div>
-          <button class="primary-button" type="submit" style="width:100%;margin-top:18px" ${trip.occupied >= (trip.capacity || 4) || trip.recruiting === false ? "disabled" : ""}>${trip.recruiting === false ? "已停止招募" : trip.occupied >= (trip.capacity || 4) ? "同行已满员" : "提交申请"}</button>
+          <button class="primary-button" type="submit" style="width:100%;margin-top:18px" ${trip.occupied >= (trip.capacity || 4) ? "disabled" : ""}>${trip.occupied >= (trip.capacity || 4) ? "同行已满员" : "提交申请"}</button>
         </form>`;
       };
 
@@ -1198,7 +1190,7 @@
         const pending = trip.applications.filter((item) => item.status === "pending");
         const accepted = trip.applications.filter((item) => item.status === "accepted");
         const shown = state.requestTab === "accepted" ? accepted : pending;
-        const rows = shown.map((item) => { const index = trip.applications.filter((application) => application.status === "pending").indexOf(item); return `<article class="plain-row" style="display:block"><div class="od-row"><span class="member-initial">${escapeHTML(item.initial)}</span><span class="od-fill"><span class="member-name">${escapeHTML(item.name)}</span><span class="member-role">校园邀请用户 · ${escapeHTML(item.time)}</span></span><span class="status-tag ${item.status === "accepted" ? "success" : "warning"}">${item.status === "accepted" ? "已通过" : "待处理"}</span></div><p class="plain-row-copy">${escapeHTML(item.note)}</p>${item.status === "pending" ? `<div class="request-actions"><button class="primary-button" type="button" data-action="accept" data-index="${index}">接受申请</button><button class="inline-action danger" type="button" data-action="reject" data-index="${index}">拒绝</button></div>` : button("进入行程群", `/trips/${trip.id}/chat`, "secondary-button")}</article>`; }).join("");
+        const rows = shown.map((item) => { const index = trip.applications.filter((application) => application.status === "pending").indexOf(item); return `<article class="plain-row" style="display:block"><div class="od-row"><span class="member-initial">${escapeHTML(item.initial)}</span><span class="od-fill"><span class="member-name">${escapeHTML(item.name)}</span><span class="member-role">校园用户 · ${escapeHTML(item.time)}</span></span><span class="status-tag ${item.status === "accepted" ? "success" : "warning"}">${item.status === "accepted" ? "已通过" : "待处理"}</span></div><p class="plain-row-copy">${escapeHTML(item.note)}</p>${item.status === "pending" ? `<div class="request-actions"><button class="primary-button" type="button" data-action="accept" data-index="${index}">接受申请</button><button class="inline-action danger" type="button" data-action="reject" data-index="${index}">拒绝</button></div>` : button("进入行程群", `/trips/${trip.id}/chat`, "secondary-button")}</article>`; }).join("");
         return `<p class="route-lead">查看申请留言并核对剩余席位。接受后才会开放行程群。</p>${tripSummary(trip)}
           <div class="segmented" style="margin-top:16px"><button class="segment" data-request-tab="pending" aria-pressed="${state.requestTab !== "accepted"}">待处理 <span class="tab-count">${pending.length}</span></button><button class="segment" data-request-tab="accepted" aria-pressed="${state.requestTab === "accepted"}">已通过 <span class="tab-count">${accepted.length}</span></button></div>
           <section class="route-section"><h2 class="route-heading">${state.requestTab === "accepted" ? "已通过的同行者" : "待确认申请"}</h2>${shown.length ? `<div class="plain-list">${rows}</div>` : empty(state.requestTab === "accepted" ? "还没有已通过的申请" : "还没有新的申请", "新的申请会显示在这里。", "返回行程", `/trips/${trip.id}`)}</section><div id="requestFeedback" aria-live="polite"></div>`;
@@ -1212,34 +1204,20 @@
         <div class="chat-thread" id="chatThread"><div class="chat-date">今天 · 示例消息</div>${state.chatMessages.map((message) => message.system ? `<div class="chat-system">${escapeHTML(message.text)}</div>` : `<div class="chat-message ${message.mine ? "mine" : ""}"><span class="chat-sender">${escapeHTML(message.sender)}</span>${escapeHTML(message.text)}</div>`).join("")}</div>
         <form class="chat-compose" id="chatForm"><textarea name="chatText" aria-label="输入消息" maxlength="200" placeholder="发送行程相关消息"></textarea><button class="primary-button" type="submit" aria-label="发送消息">发送</button></form>`;
 
-      const pageLogin = () => `<p class="route-lead">同校同行 · 自行叫车</p><div class="notice-block">当前为本地示例原型。不会发送验证码或验证真实账号；校园邀请码也仅作界面演示。</div>
-        <div class="login-stepper" aria-label="登录步骤"><span class="${state.loginStep === "credentials" ? "current" : "complete"}"><b>1</b><span>手机验证</span></span><i></i><span class="${state.loginStep === "invite" ? "current" : ""}"><b>2</b><span>校园邀请</span></span></div>
+      const pageLogin = () => `<p class="route-lead">同校同行 · 自行叫车</p><div class="notice-block">当前为本地示例原型，不会验证真实账号。</div>
         <form id="loginForm" style="margin-top:20px">
-          ${state.loginStep === "credentials" ? `${formField("手机号", `<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="用于登录和安全通知" aria-describedby="phoneHelp">`, "手机号仅用于登录与安全通知，不向其他同学展示。")}
-            <div class="od-row" style="margin-top:8px"><button class="secondary-button" type="button" data-action="send-code">获取验证码</button><span class="form-help">示例不会实际发送短信</span></div>
-            ${formField("短信验证码", `<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="输入任意 6 位示例码">`)}
-            <button class="primary-button" type="submit" style="width:100%;margin-top:18px">继续</button>` : `${formField("校园邀请码", `<input name="invite" type="text" maxlength="32" placeholder="由校园试点管理员发放">`, "校园邀请用户不等于正式学籍实名认证。")}
-            <button class="primary-button" type="submit" style="width:100%;margin-top:18px">完成示例登录</button><button class="inline-action" type="button" data-action="login-back">返回手机号验证</button>`}
-        </form><button class="inline-action" type="button" data-action="demo-login" style="display:block;margin-top:10px">体验发起人示例</button><button class="inline-action" type="button" data-action="traveler-preview" style="display:block">体验同行者示例</button><button class="inline-action" type="button" data-route="/" style="display:block">返回同行大厅</button><button class="inline-action" type="button" data-action="admin-preview" style="display:block">体验管理员演示入口</button>
+          ${formField("手机号", `<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="用于登录和安全通知">`, "手机号仅用于登录与安全通知，不向其他同学展示。")}
+          ${formField("密码", `<input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="64" placeholder="8–64 位密码">`)}
+          <button class="primary-button" type="submit" style="width:100%;margin-top:18px">登录示例</button>
+        </form><button class="inline-action" type="button" data-action="demo-login" style="display:block;margin-top:10px">体验发起人示例</button><button class="inline-action" type="button" data-action="traveler-preview" style="display:block">体验同行者示例</button><button class="inline-action" type="button" data-route="/" style="display:block">返回同行大厅</button>
         <div style="margin-top:22px">${boundary}</div>`;
 
       const pageHelp = () => `<p class="route-lead">先保证自身安全；平台仅提供同校同行信息撮合，不提供出租车、支付或救援服务。</p>
         ${section("遇到紧急危险", `<div class="notice-block warning">如有即时危险，请优先前往安全的公共场所，并联系当地紧急服务。以下按钮调用设备拨号。</div><div class="plain-list" style="margin-top:10px"><a class="plain-row" href="tel:110" style="color:inherit;text-decoration:none"><span class="plain-row-main"><span class="plain-row-title">拨打 110</span><span class="plain-row-copy">紧急报警电话</span></span><span class="inline-action">拨号</span></a><a class="plain-row" href="tel:120" style="color:inherit;text-decoration:none"><span class="plain-row-main"><span class="plain-row-title">拨打 120</span><span class="plain-row-copy">医疗急救电话</span></span><span class="inline-action">拨号</span></a><div class="plain-row"><span class="plain-row-main"><span class="plain-row-title">校园保卫处</span><span class="plain-row-copy">请使用学校官方公布的联系方式；此演示不编造校方号码。</span></span></div></div>`)}
-        ${section("行程中遇到问题", `<div class="plain-list"><div class="plain-row"><span class="plain-row-main"><span class="plain-row-title">行程信息不一致</span><span class="plain-row-copy">先在站内核对发起人、目的地和约定时间；不要向陌生人公开个人联系方式。</span></span></div><div class="plain-row"><span class="plain-row-main"><span class="plain-row-title">骚扰、爽约或不当收费</span><span class="plain-row-copy">平台不提供运输、定价或支付服务。请保留必要信息，并按需联系当地部门。</span></span></div></div>`)}
-        ${section("隐私与举报", `<div class="plain-list"><button class="setting-row" type="button" data-action="report"><span>提交举报<small>选择类别并填写必要说明</small></span></button><button class="setting-row" type="button" data-action="block"><span>拉黑用户<small>演示流程，不联系真实账号</small></span></button><button class="setting-row" type="button" data-route="/me"><span>个人信息导出与账号删除<small>在“我的”页面查看数据权利入口</small></span></button></div>`)}
-        ${section("使用规则", `<div class="notice-block">校园邀请用户不是正式学籍实名认证。平台不撮合私人车主载客，也不展示其他同学的手机号或社交账号。参与者自行确认行程与第三方叫车安排。</div>`)}
+        ${section("行程中遇到问题", `<div class="plain-list"><div class="plain-row"><span class="plain-row-main"><span class="plain-row-title">行程信息不一致</span><span class="plain-row-copy">先在站内核对发起人、目的地和约定时间；不要向陌生人公开个人联系方式。</span></span></div><div class="plain-row"><span class="plain-row-main"><span class="plain-row-title">骚扰或不当收费</span><span class="plain-row-copy">平台不提供运输、定价或支付服务。请保留必要信息，并按需联系当地部门。</span></span></div></div>`)}
+        ${section("隐私与安全", `<div class="plain-list"><button class="setting-row" type="button" data-route="/me"><span>个人信息导出与账号删除<small>在“我的”页面查看数据权利入口</small></span></button></div>`)}
+        ${section("使用规则", `<div class="notice-block">校园用户不是正式学籍实名认证。平台不撮合私人车主载客，也不展示其他同学的手机号或社交账号。参与者自行确认行程与第三方叫车安排。</div>`)}
         ${button("返回同行大厅", "/", "secondary-button")}`;
-
-      const pageAdmin = () => {
-        const tabs = ["reports", "invites", "places", "accounts"];
-        const names = { reports: "举报", invites: "邀请码", places: "地点建议", accounts: "账号" };
-        let content = "";
-        if (state.adminTab === "reports") content = `<div class="plain-list"><article class="plain-row"><span class="status-tag error">需查看</span><span class="plain-row-main"><span class="plain-row-title">行程沟通举报</span><span class="plain-row-copy">对象摘要：同行计划 02 · 类型：不当沟通</span><span class="plain-row-meta">今天 09:40 · 示例队列</span></span><button class="inline-action" type="button" data-action="review-report">处理</button></article><div class="notice-block">审核只呈现必要摘要；不提供全量聊天搜索。所有记录均为合成示例。</div></div>`;
-        if (state.adminTab === "invites") content = `<p class="route-lead">邀请码由校园试点管理员发放。明文只在创建时展示一次；本地演示不会生成真实凭证。</p><button class="primary-button" type="button" data-action="create-invite">创建示例邀请码</button><div id="inviteOutput" style="margin-top:12px"></div><div class="plain-list" style="margin-top:14px"><div class="plain-row"><span class="plain-row-main"><span class="plain-row-title">已使用示例 · 停用</span><span class="plain-row-copy">使用次数 8 · 状态：停用</span></span></div></div>`;
-        if (state.adminTab === "places") content = `<p class="route-lead">地点建议只加速输入，不限制用户自由输入。</p><div class="plain-list">${suggestions.map((place) => `<div class="plain-row"><span class="plain-row-main"><span class="plain-row-title">${escapeHTML(place.name)}</span><span class="plain-row-copy">${escapeHTML(place.meta)} · 别名：${escapeHTML(place.alias)}</span></span><button class="inline-action" type="button" data-action="toggle-place" data-place="${escapeHTML(place.name)}">${place.saved ? "已收录" : "加入建议"}</button></div>`).join("")}</div>`;
-        if (state.adminTab === "accounts") content = `<div class="notice-block">仅查看必要审计摘要。此演示不连接账号系统，也不提供全量聊天搜索。</div><div class="plain-list" style="margin-top:12px"><div class="plain-row"><span class="plain-row-main"><span class="plain-row-title">林清和 · 示例账号</span><span class="plain-row-copy">校园邀请用户 · 状态正常</span></span><button class="inline-action danger" type="button" data-action="toggle-account">暂停</button></div><div class="plain-row"><span class="plain-row-main"><span class="plain-row-title">周同学 · 当前体验账号</span><span class="plain-row-copy">本地演示身份 · 不存在真实账号操作</span></span><span class="status-tag success">正常</span></div></div>`;
-        return `<p class="route-lead">管理后台示例 · 学校信息与处理记录均为虚构。正式版本应仅对授权管理员开放。</p><div class="segmented admin-tabs">${tabs.map((tab) => `<button class="segment" data-admin-tab="${tab}" aria-pressed="${state.adminTab === tab}">${names[tab]}</button>`).join("")}</div>${content}`;
-      };
 
       const pageNotFound = () => `<div class="empty-route"><h2>页面不存在或已结束</h2><p>该行程可能已失效，或链接地址不正确。不会显示其他成员的私人信息。</p>${button("返回同行大厅", "/", "primary-button")}</div>`;
 
@@ -1260,9 +1238,8 @@
         if (cleanPath === "/trips/new") return { title: "发布同行", tab: "publish", html: pageNewTrip(), action: null };
         if (cleanPath === "/messages") return { title: "消息", tab: "messages", html: pageMessages(), action: "全部已读" };
         if (cleanPath === "/me") return { title: "我的", tab: "me", html: pageMe(), action: null };
-        if (cleanPath === "/login") return { title: "登录与校园邀请", tab: "me", html: pageLogin(), action: null };
+        if (cleanPath === "/login") return { title: "登录", tab: "me", html: pageLogin(), action: null };
         if (cleanPath === "/help") return { title: "帮助与安全", tab: "me", html: pageHelp(), action: null };
-        if (cleanPath === "/admin") return { title: "校园管理", tab: "me", html: state.isAdmin ? pageAdmin() : `<div class="notice-block">只有授权管理员可以访问管理后台。此演示账号没有管理员权限。</div>${button("返回我的", "/me", "primary-button")}`, action: null };
         if (cleanPath === "/not-found") return { title: "页面不存在", tab: null, html: pageNotFound(), action: null };
         if (cleanPath === "/forbidden") return { title: "暂时无法访问", tab: "hall", html: `<div class="notice-block">只有发起人和已通过成员可以进入这里。为保护隐私，此页面不显示行程成员信息。</div>${button("返回同行大厅", "/", "primary-button")}`, action: null };
         const applicationMatch = cleanPath.match(/^\/trips\/([^/]+)\/application$/);
@@ -1364,7 +1341,7 @@
             form.elements.luggage.value = trip.luggage;
             form.elements.note.value = trip.note || "";
             form.elements.capacity.value = String(trip.capacity || 4);
-            routeTitle.textContent = "编辑计划";
+            routeTitle.textContent = "发布计划";
           }
         } else if (currentRoute.split("?")[0] === "/trips/new") {
           restoreFormDraft(document.getElementById("publishForm"), state.publishDraft);
@@ -1457,7 +1434,7 @@
         const applicantName = String(formData.get("applicantName") || "").trim();
         const feedback = document.getElementById("joinFeedback");
         if (trip.recruiting === false) {
-          feedback.innerHTML = `<div class="notice-block warning">发起人已停止招募，这条计划不再接受新的申请。</div>`;
+          feedback.innerHTML = `<div class="notice-block warning">这条计划已不可申请。</div>`;
           return;
         }
         if (!note || !applicantName || !formData.get("arrivalConfirm")) {
@@ -1522,11 +1499,7 @@
       };
 
       const handleAction = (action, element) => {
-        if (action === "stop-recruiting") {
-          const trip = getTrip(element.dataset.tripId);
-          if (!trip || trip.kind !== "created" || (trip.account || trip.organizer) !== state.applicant) return;
-          confirmDialog({ title: "停止招募？", body: `<p>停止后，这条计划将不再接受新的同行申请。已有成员和行程信息会保留。</p>`, confirm: "确认停止招募", destructive: true, onConfirm: () => { trip.recruiting = false; trip.status = "停止招募"; renderRoute(); showToast("已在本地示例中停止招募。"); } });
-        }
+        
         if (action === "accept" || action === "reject") {
           const id = currentRoute.split("?")[0].split("/")[2];
           const trip = getTrip(decodeURIComponent(id));
@@ -1541,7 +1514,7 @@
         }
         if (action === "send-code") showToast("示例模式不会发送短信验证码。");
         if (action === "toggle-ride-status") { state.chatRideStatus = state.chatRideStatus === "待同行者确认" ? "同行者已自行叫车" : "待同行者确认"; renderRoute(); }
-        if (action === "login-back") { state.loginStep = "credentials"; renderRoute(); }
+        
         if (action === "withdraw-application") {
           const trip = getTrip(element.dataset.tripId);
           if (trip) {
@@ -1569,17 +1542,8 @@
           navigate(new URLSearchParams(currentRoute.split("?")[1] || "").get("returnTo") || "/me");
           showToast("已进入本地同行者示例身份，不代表真实账号或权限。");
         }
-        if (action === "admin-preview") {
-          state.sessionActive = true;
-          state.isAdmin = true;
-          state.applicant = "周同学";
-          state.initials = "周";
-          navigate("/admin");
-          showToast("已进入本地管理员示例身份，不代表真实权限。");
-        }
         if (action === "logout") {
           state.sessionActive = false;
-          state.isAdmin = false;
           state.applicant = "周同学";
           state.initials = "周";
           state.loginStep = "credentials";
@@ -1589,17 +1553,9 @@
         if (action === "export") showToast("示例数据未上传；正式版本可在此申请导出个人数据。");
         if (action === "privacy") showToast("隐私政策正文需由产品方提供；本原型不收集数据。");
         if (action === "delete-account") confirmDialog({ title: "删除示例账号", body: `<p>此原型不会连接真实账号。确认后只清除本地演示身份。</p><div class="form-field"><label for="deleteConfirm">输入“删除”确认</label><input id="deleteConfirm" type="text" placeholder="删除"></div>`, confirm: "确认删除", destructive: true, onConfirm: (dialog) => { const input = dialog.querySelector("#deleteConfirm"); if (input?.value === "删除") showToast("示例账号删除请求已记录；未连接真实账户或删除任何服务数据。"); else showToast("请输入“删除”以确认；示例数据保持不变。"); } });
-        if (action === "report") confirmDialog({ title: "提交安全举报", body: `<form id="reportForm"><div class="form-field"><label for="reportType">举报类别</label><select id="reportType"><option>骚扰或不当沟通</option><option>行程信息不实</option><option>其他安全问题</option></select></div><div class="form-field"><label for="reportNote">补充说明</label><textarea id="reportNote" maxlength="200" placeholder="请描述必要事实，不要填写无关隐私"></textarea></div></form>`, confirm: "提交举报", onConfirm: () => { state.reportSent = true; showToast("举报已记录在本地示例状态，不会发送给真实管理员。"); } });
-        if (action === "block") confirmDialog({ title: "拉黑示例用户", body: `<p>拉黑后将停止在示例中显示该用户的同行互动。此操作不影响真实账号。</p>`, confirm: "确认拉黑", destructive: true, onConfirm: () => showToast("示例拉黑状态已记录。") });
-        if (action === "review-report") confirmDialog({ title: "处理举报摘要", body: `<div class="notice-block">类型：不当沟通。正式后台应按最小必要原则审阅，不开放全量聊天搜索。</div><div class="form-field"><label for="reportResult">处理结果</label><select id="reportResult"><option>已查看，提醒双方遵守规则</option><option>转交学校管理员</option><option>需要补充材料</option></select></div>`, confirm: "保存处理记录", onConfirm: () => showToast("处理记录已保存在本地演示状态。") });
-        if (action === "create-invite") {
-          const output = document.getElementById("inviteOutput");
-          output.innerHTML = `<div class="notice-block success"><strong>一次性示例邀请码：DEMO-UNI-482</strong><br>仅用于本地原型展示，不是有效凭证；正式系统只应明文显示一次。</div>`;
-        }
-        if (action === "toggle-place") { const place = suggestions.find((item) => item.name === element.dataset.place); if (place) { place.saved = !place.saved; renderRoute(); } }
-        if (action === "toggle-account") confirmDialog({ title: "暂停示例账号", body: `<p>此操作只演示管理员确认，不会影响真实账号。</p>`, confirm: "确认暂停", destructive: true, onConfirm: () => showToast("示例账号状态已更新。") });
-        if (action === "edit-trip") { if (currentTrip) { state.editingTrip = currentTrip; navigate("/trips/new?edit=1"); } }
-      };
+        
+        
+        };
 
       const handleRouteClick = (event) => {
         const navLink = event.target.closest("#routeBottomNav a[data-tab]");
@@ -1639,8 +1595,6 @@
         if (messageTab) { state.messageTab = messageTab.dataset.messageTab; renderRoute(); return; }
         const myTab = event.target.closest("[data-my-tab]");
         if (myTab) { state.myTab = myTab.dataset.myTab; renderRoute(); return; }
-        const adminTab = event.target.closest("[data-admin-tab]");
-        if (adminTab) { state.adminTab = adminTab.dataset.adminTab; renderRoute(); return; }
         const requestTab = event.target.closest("[data-request-tab]");
         if (requestTab) { state.requestTab = requestTab.dataset.requestTab; renderRoute(); return; }
         const actionButton = event.target.closest("[data-action]");
@@ -1656,7 +1610,7 @@
         }
         const cleanRoute = currentRoute.split("?")[0];
         const tripId = cleanRoute.split("/")[2];
-        const parent = cleanRoute.endsWith("/chat") || cleanRoute.endsWith("/requests") || cleanRoute.endsWith("/application") || currentRoute.includes("?join=1") ? `/trips/${tripId}` : cleanRoute === "/admin" ? "/me" : cleanRoute === "/help" ? priorRoute : "/";
+        const parent = cleanRoute.endsWith("/chat") || cleanRoute.endsWith("/requests") || cleanRoute.endsWith("/application") || currentRoute.includes("?join=1") ? `/trips/${tripId}` : cleanRoute === "/help" ? priorRoute : "/";
         if (history.state?.fromRoute) history.back(); else navigate(parent || "/");
       });
       document.getElementById("routeBack").setAttribute("aria-label", "返回上一页");
@@ -1731,17 +1685,10 @@
         if (event.target.id === "joinForm") submitJoin(event.target);
         if (event.target.id === "loginForm") {
           const data = new FormData(event.target);
-          if (state.loginStep === "credentials") {
-            const phone = String(data.get("phone") || "").trim();
-            const code = String(data.get("code") || "").trim();
-            if (!/^[+\d\s()-]{7,20}$/.test(phone)) { showToast("请输入有效格式的手机号；示例不会验证或发送短信。"); return; }
-            if (!/^\d{6}$/.test(code)) { showToast("请输入 6 位示例验证码；不会向服务端验证。"); return; }
-            state.loginStep = "invite";
-            renderRoute();
-            return;
-          }
-          const invite = String(data.get("invite") || "").trim();
-          if (!invite) { showToast("请输入校园邀请码；示例不会验证真实凭证。"); return; }
+          const phone = String(data.get("phone") || "").trim();
+          const password = String(data.get("password") || "");
+          if (!/^[+\d\s()-]{7,20}$/.test(phone)) { showToast("请输入有效格式的手机号。"); return; }
+          if (password.length < 8) { showToast("密码至少 8 位。"); return; }
           state.sessionActive = true;
           navigate(returnToForLogin(currentRoute));
           showToast("已完成本地示例登录，不代表真实账号或学籍认证。");

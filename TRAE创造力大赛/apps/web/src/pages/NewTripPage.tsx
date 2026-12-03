@@ -17,7 +17,7 @@ const TIME_PRESETS = [
 ];
 
 interface Draft {
-  pickupPointId: string;
+  pickupPointName: string;
   destinationName: string;
   detail: string;
   date: string;
@@ -32,7 +32,7 @@ interface Draft {
 }
 
 const EMPTY_DRAFT: Draft = {
-  pickupPointId: '',
+  pickupPointName: '',
   destinationName: '',
   detail: '',
   date: addDaysISO(1),
@@ -80,7 +80,7 @@ function Field({
 }
 
 export default function NewTripPage() {
-  const { user, trips, createTrip, pickupPoints, destinations } = useDemo();
+  const { user, trips, createTrip, destinations } = useDemo();
   const navigate = useNavigate();
   const [form, setForm] = useState<Draft>(loadDraft);
   const [errors, setErrors] = useState<string[]>([]);
@@ -116,7 +116,7 @@ export default function NewTripPage() {
     {
       key: 'route',
       title: '路线',
-      done: form.pickupPointId !== '' && form.destinationName.trim().length >= 2,
+      done: form.pickupPointName.trim().length > 0 && form.destinationName.trim().length >= 2,
     },
     {
       key: 'time',
@@ -136,7 +136,9 @@ export default function NewTripPage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const nextErrors: string[] = [];
-    if (!form.pickupPointId) nextErrors.push('请选择校园集合点。');
+    const pickupPointName = form.pickupPointName.trim();
+    if (!pickupPointName) nextErrors.push('请填写集合点。');
+    if (pickupPointName.length > 40) nextErrors.push('集合点最多 40 个字符。');
     if (form.destinationName.trim().length < 2) nextErrors.push('请输入目的地（至少 2 个字符）。');
     if (!form.date) nextErrors.push('请选择出发日期。');
     if (!form.start || !form.end) nextErrors.push('请填写出发时间窗。');
@@ -167,7 +169,7 @@ export default function NewTripPage() {
     let trip: { id: string } | null = null;
     try {
       trip = await createTrip({
-        pickupPointId: form.pickupPointId,
+        pickupPointName,
         destinationName: form.destinationName.trim(),
         destinationDetail: form.detail.trim() || undefined,
         date: form.date,
@@ -205,7 +207,7 @@ export default function NewTripPage() {
       <div className="route-content">
         {!user && (
           <div className="notice-block" style={{ marginBottom: 14 }}>
-            <strong>需要登录：</strong>发布计划需要登录并完成校园邀请；当前填写内容会保留为草稿。
+            <strong>需要登录：</strong>发布计划需要登录；当前填写内容会保留为草稿。
             <Link className="inline-action" to={`/login?returnTo=${encodeURIComponent('/trips/new')}`}>
               登录体验正式入口
             </Link>
@@ -231,19 +233,16 @@ export default function NewTripPage() {
             <h2>
               <span className="form-step">1</span>路线
             </h2>
-            <Field label="校园集合点" htmlFor="publishMeetup" help="集合点以文字确认，不使用地图定位。">
-              <select
+            <Field label="集合点" htmlFor="publishMeetup" help="可自行填写校内集合地点，不需要地图定位。">
+              <input
                 id="publishMeetup"
-                value={form.pickupPointId}
-                onChange={(event) => update('pickupPointId', event.target.value)}
-              >
-                <option value="">请选择校园集合点</option>
-                {pickupPoints.map((point) => (
-                  <option key={point.id} value={point.id}>
-                    {point.name}
-                  </option>
-                ))}
-              </select>
+                type="text"
+                autoComplete="off"
+                maxLength={40}
+                placeholder="例如：东门便利店门口"
+                value={form.pickupPointName}
+                onChange={(event) => update('pickupPointName', event.target.value)}
+              />
             </Field>
 
             <div className="form-field">

@@ -34,7 +34,6 @@ const USER = {
   chen: '44444444-4444-4444-8444-444444444401',
   shen: '44444444-4444-4444-8444-444444444402',
   zhou: '44444444-4444-4444-8444-444444444403',
-  admin: '44444444-4444-4444-8444-444444444404',
 } as const;
 
 const TRIP = {
@@ -169,17 +168,15 @@ async function main(): Promise<void> {
   }
 
   const users = [
-    { id: USER.chen, name: '陈默', role: 'USER' as const, phone: '+8613800138000' },
-    { id: USER.shen, name: '沈一', role: 'USER' as const, phone: '+8613900139000' },
-    { id: USER.zhou, name: '周舟', role: 'USER' as const, phone: '+8613600136000' },
-    { id: USER.admin, name: '校园管理员', role: 'ADMIN' as const, phone: '+8613700137000' },
+    { id: USER.chen, name: '陈默', phone: '+8613800138000' },
+    { id: USER.shen, name: '沈一', phone: '+8613900139000' },
+    { id: USER.zhou, name: '周舟', phone: '+8613600136000' },
   ];
   for (const user of users) {
     await prisma.user.upsert({
       where: { id: user.id },
       update: {
         displayName: user.name,
-        role: user.role,
         schoolId: SCHOOL_ID,
         schoolName: '江州大学(试点)',
         campusName: '主校区',
@@ -193,7 +190,6 @@ async function main(): Promise<void> {
         id: user.id,
         schoolId: SCHOOL_ID,
         displayName: user.name,
-        role: user.role,
         schoolName: '江州大学(试点)',
         campusName: '主校区',
         status: 'ACTIVE',

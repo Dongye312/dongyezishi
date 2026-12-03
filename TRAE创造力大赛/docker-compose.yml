@@ -1,16 +1,21 @@
-# 同站走生产编排:PostgreSQL 16 + API(同源托管前端)
+# 同站走生产编排:Caddy(HTTPS) + PostgreSQL 16 + API(同源托管前端)
 #
-# 启动:      docker compose up -d --build
-# 首次初始化: docker compose exec api pnpm run prisma:seed   # 会重建演示数据,请勿在有真实数据时执行
-# 局域网访问: 在 .env 中设置 APP_ORIGIN=http://<本机IP>:3000 后重启 api,
-#             否则浏览器的跨域校验会拒绝写请求。
+# 首次部署:
+#   1. cp .env.production.example .env  并填写域名、数据库密码和全部密钥
+#   2. docker compose up -d --build
+#   3. 首次初始化演示数据(仅空库): docker compose exec api pnpm run prisma:seed
+#
+# 说明:
+#   - APP_ORIGIN 必须是公开访问地址,例如 https://sameplace.example.com
+#   - Caddy 自动申请并续期 HTTPS 证书,需要放行 80/443 端口
+#   - 数据库和 API 只绑定本机或容器网络,不直接暴露公网
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: sameplace
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sameplace_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_DB: sameplace
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -20,7 +25,7 @@ services:
       timeout: 5s
       retries: 12
     ports:
-      - '5432:5432'
+      - '127.0.0.1:5432:5432'
 
   api:
     build: .
@@ -31,17 +36,39 @@ services:
     environment:
       NODE_ENV: production
       PORT: '3000'
-      DATABASE_URL: postgresql://sameplace:${POSTGRES_PASSWORD:-sameplace_dev}@db:5432/sameplace?schema=public
-      SESSION_SECRET: ${SESSION_SECRET:-please-change-this-session-secret}
-      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      DATABASE_URL: postgresql://sameplace:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/sameplace?schema=public
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET is required}
+      PHONE_ENCRYPTION_KEY: ${PHONE_ENCRYPTION_KEY:?PHONE_ENCRYPTION_KEY is required}
+      PHONE_ENCRYPTION_KEY_VERSION: ${PHONE_ENCRYPTION_KEY_VERSION:-1}
+      PHONE_HASH_PEPPER: ${PHONE_HASH_PEPPER:?PHONE_HASH_PEPPER is required}
+      EVENT_HASH_PEPPER: ${EVENT_HASH_PEPPER:?EVENT_HASH_PEPPER is required}
+      APP_ORIGIN: ${APP_ORIGIN:?APP_ORIGIN is required}
+      TRUST_PROXY: 'true'
+      DEMO_MODE: ${DEMO_MODE:-false}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     ports:
-      - '3000:3000'
+      - '127.0.0.1:3000:3000'
     healthcheck:
       test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/healthz >/dev/null || exit 1']
       interval: 10s
       timeout: 5s
       retries: 6
 
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '80:80'
+      - '443:443'
+    command: ['reverse-proxy', '--from', '${APP_ORIGIN}', '--to', 'api:3000']
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:

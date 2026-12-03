@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { prisma } from '../src/lib/prisma.js';
+import { lockStartedTrips } from '../src/jobs/expireTrips.js';
 
 const PICKUP_POINT_ID = '22222222-2222-4222-8222-222222222222';
 const PASSWORD = 'test12345';
@@ -329,5 +330,239 @@ describe('历史通知残留不影响审批', () => {
       select: { state: true },
     });
     expect(member?.state).toBe('ACTIVE');
+  });
+});
+
+describe('数据导出与账号删除', () => {
+  const phone = '13800000009';
+  let cookie = '';
+  let exportId = '';
+
+  it('注册独立账号', async () => {
+    const account = await register('导出用户', phone);
+    expect([200, 201]).toContain(account.status);
+    expect(account.cookie).not.toBe('');
+    cookie = account.cookie;
+  });
+
+  it('未登录不能创建导出任务', async () => {
+    const response = await app.inject({ method: 'POST', url: '/api/v1/me/export', payload: {} });
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('创建导出任务并下载结构化文件', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/me/export',
+      headers: auth(cookie),
+      payload: {},
+    });
+    expect(created.statusCode).toBe(201);
+    exportId = (created.json().data as { exportJob: { id: string } }).exportJob.id;
+    expect(exportId).not.toBe('');
+
+    const download = await app.inject({
+      method: 'GET',
+      url: `/api/v1/me/export/${exportId}`,
+      headers: auth(cookie),
+    });
+    expect(download.statusCode).toBe(200);
+    expect(String(download.headers['content-disposition'])).toContain('attachment');
+
+    const payload = JSON.parse(download.body) as {
+      formatVersion: number;
+      account: { displayName: string };
+      ownedTrips: unknown[];
+      messagesSent: unknown[];
+    };
+    expect(payload.formatVersion).toBe(1);
+    expect(payload.account.displayName).toBe('导出用户');
+    expect(Array.isArray(payload.ownedTrips)).toBe(true);
+    expect(Array.isArray(payload.messagesSent)).toBe(true);
+  });
+
+  it('不能下载其他用户的导出文件', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/me/export/${exportId}`,
+      headers: auth(cookies.owner),
+    });
+    expect(response.statusCode).toBe(404);
+  });
+
+  it('密码错误时不删除账号', async () => {
+    const wrong = await app.inject({
+      method: 'DELETE',
+      url: '/api/v1/me',
+      headers: auth(cookie),
+      payload: { password: 'wrong-password-1' },
+    });
+    expect(wrong.statusCode).toBe(401);
+
+    const me = await app.inject({ method: 'GET', url: '/api/v1/me', headers: auth(cookie) });
+    expect(me.statusCode).toBe(200);
+  });
+
+  it('删除账号会撤销会话、注销资料并阻止再次登录', async () => {
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: '/api/v1/me',
+      headers: auth(cookie),
+      payload: { password: PASSWORD },
+    });
+    expect(deleted.statusCode).toBe(200);
+
+    const me = await app.inject({ method: 'GET', url: '/api/v1/me', headers: auth(cookie) });
+    expect(me.statusCode).toBe(401);
+
+    const login = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { phone, password: PASSWORD },
+    });
+    expect(login.statusCode).toBe(401);
+
+    const row = await prisma.user.findFirst({
+      where: { displayName: '已注销用户' },
+      select: { status: true, phoneHash: true },
+    });
+    expect(row?.status).toBe('DELETED');
+    expect(row?.phoneHash).toBeNull();
+  });
+});
+
+describe('行程详情字段分级', () => {
+  it('未登录访问详情返回 401', async () => {
+    const created = await createTrip(cookies.owner, 96, 2);
+    expect(created.status).toBe(201);
+    const tripId = tripIdOf(created.body);
+
+    const response = await app.inject({ method: 'GET', url: `/api/v1/trips/${tripId}` });
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('访客拿到脱敏成员信息,成员保留账号标识', async () => {
+    const created = await createTrip(cookies.owner, 120, 2);
+    expect(created.status).toBe(201);
+    const tripId = tripIdOf(created.body);
+
+    const visitor = await app.inject({
+      method: 'GET',
+      url: `/api/v1/trips/${tripId}`,
+      headers: auth(cookies.c),
+    });
+    expect(visitor.statusCode).toBe(200);
+    const visitorTrip = (
+      visitor.json().data as { trip: { members: Array<{ userId: string }> } }
+    ).trip;
+    expect(visitorTrip.members.every((member) => member.userId === '')).toBe(true);
+
+    const ownerView = await app.inject({
+      method: 'GET',
+      url: `/api/v1/trips/${tripId}`,
+      headers: auth(cookies.owner),
+    });
+    expect(ownerView.statusCode).toBe(200);
+    const ownerTrip = (
+      ownerView.json().data as { trip: { members: Array<{ userId: string }> } }
+    ).trip;
+    expect(ownerTrip.members.some((member) => member.userId !== '')).toBe(true);
+  });
+});
+
+describe('自定义集合点', () => {
+  it('可以不选目录,直接填写集合点名称并发布', async () => {
+    const account = await register('自定义集合点用户', '13800000012');
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/trips',
+      headers: auth(account.cookie),
+      payload: {
+        pickupPointName: '东门便利店门口',
+        destinationName: '江州机场',
+        ...futureWindow(96),
+        capacity: 2,
+        luggage: 'NORMAL',
+      },
+    });
+    expect(response.statusCode).toBe(201);
+    const created = response.json().data.trip as { id: string; pickupPointName: string; pickupPointId: string | null };
+    expect(created.pickupPointName).toBe('东门便利店门口');
+    expect(created.pickupPointId).toBeNull();
+
+    const detail = await app.inject({
+      method: 'GET',
+      url: `/api/v1/trips/${created.id}`,
+      headers: auth(account.cookie),
+    });
+    expect(detail.statusCode).toBe(200);
+    expect((detail.json().data.trip as { pickupPointName: string }).pickupPointName).toBe(
+      '东门便利店门口',
+    );
+  });
+
+  it('既没有目录 ID 也没有自定义名称时拒绝发布', async () => {
+    const account = await register('缺少集合点用户', '13800000013');
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/trips',
+      headers: auth(account.cookie),
+      payload: {
+        destinationName: '江州机场',
+        ...futureWindow(120),
+        capacity: 2,
+        luggage: 'NORMAL',
+      },
+    });
+    expect(response.statusCode).toBe(400);
+  });
+});
+
+describe('出发时间到达后锁定行程', () => {
+  it('自动将招募中的行程置为 LOCKED,并让待处理申请过期', async () => {
+    const owner = await prisma.user.findFirst({ where: { displayName: '发起人甲' } });
+    const applicant = await prisma.user.findFirst({ where: { displayName: '同行者乙' } });
+    const school = await prisma.school.findFirst();
+    expect(owner).not.toBeNull();
+    expect(applicant).not.toBeNull();
+    expect(school).not.toBeNull();
+
+    const now = new Date();
+    const trip = await prisma.trip.create({
+      data: {
+        ownerId: owner!.id,
+        schoolId: school!.id,
+        destinationName: '锁定测试地点',
+        destinationNormalized: '锁定测试地点',
+        travelDate: now,
+        windowStart: new Date(now.getTime() - 5 * 60_000),
+        windowEnd: new Date(now.getTime() + 25 * 60_000),
+        capacity: 2,
+      },
+    });
+    const request = await prisma.joinRequest.create({
+      data: { tripId: trip.id, applicantId: applicant!.id },
+    });
+
+    const locked = await lockStartedTrips(now);
+    expect(locked).toBeGreaterThanOrEqual(1);
+
+    const freshTrip = await prisma.trip.findUnique({
+      where: { id: trip.id },
+      select: { status: true },
+    });
+    expect(freshTrip?.status).toBe('LOCKED');
+
+    const freshRequest = await prisma.joinRequest.findUnique({
+      where: { id: request.id },
+      select: { status: true },
+    });
+    expect(freshRequest?.status).toBe('EXPIRED');
+
+    const notification = await prisma.notification.findFirst({
+      where: { userId: applicant!.id, dedupeKey: `request:${request.id}:expired` },
+      select: { type: true },
+    });
+    expect(notification?.type).toBe('REQUEST_EXPIRED');
   });
 });

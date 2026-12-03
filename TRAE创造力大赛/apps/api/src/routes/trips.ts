@@ -100,12 +100,22 @@ export async function registerTripRoutes(app: FastifyInstance): Promise<void> {
       return fail(reply, 400, 'VALIDATION_ERROR', '仅支持发布今天至未来 7 天内的行程');
     }
 
-    const pickupPoint = await prisma.pickupPoint.findFirst({
-      where: { id: input.pickupPointId, schoolId: user.schoolId, status: 'ACTIVE' },
-      select: { id: true },
-    });
-    if (!pickupPoint) {
-      return fail(reply, 400, 'VALIDATION_ERROR', '请选择有效的校园集合点');
+    let pickupPointId: string | null = null;
+    let pickupPointName: string;
+    if (input.pickupPointId) {
+      const pickupPoint = await prisma.pickupPoint.findFirst({
+        where: { id: input.pickupPointId, schoolId: user.schoolId, status: 'ACTIVE' },
+        select: { id: true, name: true },
+      });
+      if (!pickupPoint) {
+        return fail(reply, 400, 'VALIDATION_ERROR', '集合点不存在或已停用');
+      }
+      pickupPointId = pickupPoint.id;
+      pickupPointName = pickupPoint.name;
+    } else if (input.pickupPointName) {
+      pickupPointName = input.pickupPointName;
+    } else {
+      return fail(reply, 400, 'VALIDATION_ERROR', '请填写集合点');
     }
 
     if (input.destinationId) {
@@ -175,7 +185,8 @@ export async function registerTripRoutes(app: FastifyInstance): Promise<void> {
           data: {
             ownerId: user.id,
             schoolId: user.schoolId,
-            pickupPointId: input.pickupPointId,
+            pickupPointId,
+            pickupPointName: pickupPointId ? null : pickupPointName,
             destinationId: input.destinationId ?? null,
             destinationName: input.destinationName,
             destinationDetail: input.destinationDetail ?? null,

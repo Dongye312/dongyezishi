@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import BottomSheet from '../components/BottomSheet';
 import PageHeader from '../components/PageHeader';
 import TripCredential from '../components/TripCredential';
 import { remainSeats } from '../lib/format';
@@ -20,12 +22,59 @@ function myStatusText(trip: DemoTrip, userId: string, requests: ReturnType<typeo
 }
 
 export default function MePage() {
-  const { user, trips, requests, notifications, logout, resetDemo, api } = useDemo();
+  const {
+    user,
+    trips,
+    requests,
+    notifications,
+    logout,
+    resetDemo,
+    exportData,
+    deleteAccount,
+    api,
+  } = useDemo();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get('tab') === 'joined' ? 'joined' : 'created';
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(
+    null,
+  );
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   if (!user) return null;
+
+  const handleExport = async () => {
+    setBusy(true);
+    setFeedback(null);
+    const result = await exportData();
+    setBusy(false);
+    setFeedback(
+      result.ok
+        ? { tone: 'success', text: '导出文件已开始下载，文件在 24 小时内有效。' }
+        : { tone: 'error', text: result.error ?? '导出失败，请稍后重试' },
+    );
+  };
+
+  const handleDeleteAccount = async () => {
+    if (deletePassword.length < 8) {
+      setDeleteError('请输入至少 8 位登录密码');
+      return;
+    }
+    setBusy(true);
+    setDeleteError(null);
+    const result = await deleteAccount(deletePassword);
+    setBusy(false);
+    if (!result.ok) {
+      setDeleteError(result.error ?? '删除失败，请稍后重试');
+      return;
+    }
+    setDeleteOpen(false);
+    setDeletePassword('');
+    navigate('/');
+  };
 
   const owned = trips.filter((trip) => trip.ownerId === user.id);
   const joined = trips.filter(
@@ -47,11 +96,9 @@ export default function MePage() {
           <span className="od-fill">
             <span className="member-name">{user.name}</span>
             <span className="profile-meta">
-              {user.isAdmin
-                ? '管理员'
-                : user.schoolName
-                  ? `${user.schoolName}${user.campusName ? ` · ${user.campusName}` : ''}`
-                  : '校园用户'}
+              {user.schoolName
+                ? `${user.schoolName}${user.campusName ? ` · ${user.campusName}` : ''}`
+                : '校园用户'}
               {api.datasetReady ? '' : ' · 演示身份'}
             </span>
           </span>
@@ -149,6 +196,12 @@ export default function MePage() {
           </div>
         </section>
 
+        {feedback && (
+          <div className={`notice-block ${feedback.tone}`} role="status" style={{ marginTop: 14 }}>
+            {feedback.text}
+          </div>
+        )}
+
         <h2 className="setting-heading">账号与帮助</h2>
         <div className="setting-list">
           <button className="setting-row" type="button" onClick={() => navigate('/messages')}>
@@ -161,17 +214,35 @@ export default function MePage() {
           <button className="setting-row" type="button" onClick={() => navigate('/help')}>
             <span>
               帮助与安全
-              <small>出行边界、举报与求助方式</small>
+              <small>出行边界与求助方式</small>
             </span>
           </button>
-          {user.isAdmin && (
-            <button className="setting-row" type="button" onClick={() => navigate('/admin')}>
-              <span>
-                管理后台
-                <small>举报与地点建议</small>
-              </span>
-            </button>
-          )}
+          <button
+            className="setting-row"
+            type="button"
+            disabled={busy}
+            onClick={() => void handleExport()}
+          >
+            <span>
+              个人信息导出
+              <small>生成账号、行程、申请与消息的 JSON 文件</small>
+            </span>
+          </button>
+          <button
+            className="setting-row"
+            type="button"
+            onClick={() => {
+              setDeleteOpen(true);
+              setDeletePassword('');
+              setDeleteError(null);
+            }}
+          >
+            <span style={{ color: 'var(--signal-red)' }}>
+              删除账号
+              <small>进行中的行程会被取消，操作不可恢复</small>
+            </span>
+          </button>
+          
           {!api.datasetReady && (
             <button
               className="setting-row"
@@ -202,6 +273,55 @@ export default function MePage() {
           </button>
         </div>
       </div>
+
+      <BottomSheet
+        open={deleteOpen}
+        title="删除账号？"
+        onClose={() => {
+          if (busy) return;
+          setDeleteOpen(false);
+          setDeletePassword('');
+          setDeleteError(null);
+        }}
+      >
+        <p className="route-lead">
+          删除后将匿名化个人资料，取消你发起的进行中行程，解除你加入的同行关系，并立即终止所有登录会话。该操作不可恢复。
+        </p>
+        <div className="form-field">
+          <label htmlFor="delete-password">输入登录密码确认</label>
+          <input
+            id="delete-password"
+            type="password"
+            autoComplete="current-password"
+            value={deletePassword}
+            onChange={(event) => setDeletePassword(event.target.value)}
+          />
+        </div>
+        {deleteError && (
+          <div className="notice-block error" role="alert" style={{ marginTop: 12 }}>
+            {deleteError}
+          </div>
+        )}
+        <div className="plain-list" style={{ marginTop: 16 }}>
+          <button
+            className="secondary-button"
+            type="button"
+            disabled={busy}
+            style={{ color: 'var(--signal-red)', borderColor: '#edc7c1' }}
+            onClick={() => void handleDeleteAccount()}
+          >
+            {busy ? '正在删除…' : '确认删除账号'}
+          </button>
+          <button
+            className="secondary-button"
+            type="button"
+            disabled={busy}
+            onClick={() => setDeleteOpen(false)}
+          >
+            取消
+          </button>
+        </div>
+      </BottomSheet>
     </section>
   );
 }

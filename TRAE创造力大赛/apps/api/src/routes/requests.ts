@@ -65,7 +65,7 @@ export async function registerRequestRoutes(app: FastifyInstance): Promise<void>
       return fail(reply, 409, 'ALREADY_REQUESTED', '不能申请自己发起的行程');
     }
     if (trip.status !== 'RECRUITING') {
-      return fail(reply, 409, 'TRIP_NOT_OPEN', '该行程已停止招募');
+      return fail(reply, 409, 'TRIP_NOT_OPEN', '该行程已不可申请');
     }
     if (trip.windowStart.getTime() <= Date.now()) {
       return fail(reply, 409, 'TRIP_EXPIRED', '出发时间窗已开始,不能再申请');
@@ -314,7 +314,7 @@ export async function registerRequestRoutes(app: FastifyInstance): Promise<void>
       if (result.kind === 'notPending') {
         return fail(reply, 409, 'REQUEST_NOT_PENDING', '该申请已处理,不能再次接受');
       }
-      if (result.kind === 'closed') return fail(reply, 409, 'TRIP_NOT_OPEN', '该行程已停止招募');
+      if (result.kind === 'closed') return fail(reply, 409, 'TRIP_NOT_OPEN', '该行程已不可申请');
       if (result.kind === 'full') return fail(reply, 409, 'TRIP_FULL', '该行程已满员');
 
       const trip = await prisma.trip.findUnique({

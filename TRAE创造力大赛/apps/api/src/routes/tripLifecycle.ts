@@ -1,4 +1,4 @@
-﻿import type { FastifyInstance, FastifyReply } from 'fastify';
+﻿﻿﻿﻿import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { toTripDto, tripInclude } from '../lib/dto.js';

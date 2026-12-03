@@ -74,7 +74,7 @@ export default function LoginPage() {
     navigate(safeReturnTo, { replace: true });
   };
 
-  const enterDemo = async (identity: 'organizer' | 'traveler' | 'admin') => {
+  const enterDemo = async (identity: 'organizer' | 'traveler') => {
     setBusy(true);
     await loginAs(identity);
     setBusy(false);
@@ -82,6 +82,7 @@ export default function LoginPage() {
   };
 
   const authGaps = api.gaps.filter((gap) => gap.id.startsWith('auth-') || gap.id === 'demo-session-failed');
+  const demoAvailable = api.phase !== 'online' || api.meta?.demoMode === true;
 
   return (
     <section className="page route-page" aria-label="登录与注册">
@@ -92,7 +93,7 @@ export default function LoginPage() {
         <div className="notice-block">
           {api.phase === 'online'
             ? '使用手机号作为账号，密码至少 8 位；注册时填写你所在的学校与校区。登录状态由服务端 HttpOnly Cookie 保存。'
-            : '当前未连接 API，登录使用本地演示身份；无法注册新账号。'}
+            : '本地演示模式：账号与数据仅保存在当前浏览器。可直接注册新账号，或使用下方演示账号登录。'}
         </div>
 
         {authGaps.length > 0 && (
@@ -239,33 +240,29 @@ export default function LoginPage() {
           </p>
         </form>
 
-        <button
-          className="inline-action"
-          type="button"
-          onClick={() => void enterDemo('organizer')}
-          style={{ display: 'block', marginTop: 10 }}
-          disabled={busy}
-        >
-          体验发起人示例
-        </button>
-        <button
-          className="inline-action"
-          type="button"
-          onClick={() => void enterDemo('traveler')}
-          style={{ display: 'block' }}
-          disabled={busy}
-        >
-          体验同行者示例
-        </button>
-        <button
-          className="inline-action"
-          type="button"
-          onClick={() => void enterDemo('admin')}
-          style={{ display: 'block' }}
-          disabled={busy}
-        >
-          体验管理员演示入口
-        </button>
+        {demoAvailable && (
+          <>
+            <button
+              className="inline-action"
+              type="button"
+              onClick={() => void enterDemo('organizer')}
+              style={{ display: 'block', marginTop: 10 }}
+              disabled={busy}
+            >
+              体验发起人示例
+            </button>
+            <button
+              className="inline-action"
+              type="button"
+              onClick={() => void enterDemo('traveler')}
+              style={{ display: 'block' }}
+              disabled={busy}
+            >
+              体验同行者示例
+            </button>
+          </>
+        )}
+
         <Link className="inline-action" to="/" style={{ display: 'block' }}>
           返回同行大厅
         </Link>

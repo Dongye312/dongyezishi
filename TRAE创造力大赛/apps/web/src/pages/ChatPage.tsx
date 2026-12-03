@@ -28,7 +28,7 @@ export default function ChatPage() {
   const [rideError, setRideError] = useState('');
 
   useEffect(() => {
-    if (!api.datasetReady || !tripId) return;
+    if (!tripId) return;
     let cancelled = false;
     const load = async () => {
       const list = await loadMessages(tripId);
@@ -44,26 +44,27 @@ export default function ChatPage() {
       );
     };
     void load();
-    const timer = window.setInterval(() => void load(), 5000);
+    // 服务端模式轮询刷新;本地演示模式的更新来自当前标签页,无需轮询
+    const timer = api.datasetReady ? window.setInterval(() => void load(), 5000) : undefined;
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      if (timer) window.clearInterval(timer);
     };
   }, [api.datasetReady, tripId, loadMessages, user]);
 
   // 集合卡与叫车进度:成员每 10 秒同步一次
   useEffect(() => {
-    if (!api.datasetReady || !tripId) return;
+    if (!tripId) return;
     let cancelled = false;
     const load = async () => {
       const card = await loadMeetingCard(tripId);
       if (!cancelled) setMeetingCard(card);
     };
     void load();
-    const timer = window.setInterval(() => void load(), 10000);
+    const timer = api.datasetReady ? window.setInterval(() => void load(), 10000) : undefined;
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      if (timer) window.clearInterval(timer);
     };
   }, [api.datasetReady, tripId, loadMeetingCard]);
 
@@ -122,29 +123,21 @@ export default function ChatPage() {
     event.preventDefault();
     const content = draft.trim();
     if (!content) return;
-    if (api.datasetReady && trip) {
-      const saved = await sendMessage(trip.id, content);
-      if (!saved) {
-        setSendError('没有发送成功。你的输入已保留，可以重试。');
-        return;
-      }
-      setSendError('');
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: saved.id || `m_${crypto.randomUUID()}`,
-          kind: 'user',
-          author: saved.senderName ?? user.name,
-          content: saved.content,
-          mine: true,
-        },
-      ]);
-      setDraft('');
+    const saved = await sendMessage(trip.id, content);
+    if (!saved) {
+      setSendError('没有发送成功。你的输入已保留，可以重试。');
       return;
     }
+    setSendError('');
     setMessages((prev) => [
       ...prev,
-      { id: `m_${crypto.randomUUID()}`, kind: 'user', author: user.name, content, mine: true },
+      {
+        id: saved.id || `m_${crypto.randomUUID()}`,
+        kind: 'user',
+        author: saved.senderName ?? user.name,
+        content: saved.content,
+        mine: true,
+      },
     ]);
     setDraft('');
   };
@@ -195,7 +188,7 @@ export default function ChatPage() {
 
         {messages.length === 0 ? (
           <div className="notice-block" style={{ marginTop: 12 }}>
-            还没有群消息。群消息接口接入后，这里会显示发起人与同行者的真实沟通记录。
+            还没有群消息。发送第一条消息，和同行者确认集合安排。
           </div>
         ) : (
           <div className="chat-thread">
@@ -220,21 +213,22 @@ export default function ChatPage() {
             {sendError}
           </p>
         )}
-        <form className="chat-compose" onSubmit={send}>
-          <textarea
-            name="chatText"
-            aria-label="输入消息"
-            maxLength={500}
-            placeholder={closed ? '行程已结束，群聊只读' : '发送行程相关消息'}
-            value={draft}
-            disabled={closed}
-            onChange={(event) => setDraft(event.target.value.slice(0, 500))}
-          />
-          <button className="primary-button" type="submit" aria-label="发送消息" disabled={closed}>
-            发送
-          </button>
-        </form>
       </div>
+
+      <form className="chat-compose" onSubmit={send}>
+        <textarea
+          name="chatText"
+          aria-label="输入消息"
+          maxLength={500}
+          placeholder={closed ? '行程已结束，群聊只读' : '发送行程相关消息'}
+          value={draft}
+          disabled={closed}
+          onChange={(event) => setDraft(event.target.value.slice(0, 500))}
+        />
+        <button className="primary-button" type="submit" aria-label="发送消息" disabled={closed}>
+          发送
+        </button>
+      </form>
     </section>
   );
 }

@@ -55,7 +55,7 @@ export default function HelpPage() {
             </div>
             <div className="plain-row">
               <span className="plain-row-main">
-                <span className="plain-row-title">骚扰、爽约或不当收费</span>
+                <span className="plain-row-title">骚扰或不当收费</span>
                 <span className="plain-row-copy">
                   平台不提供运输、定价或支付服务。请保留必要信息，并按需联系当地部门。
                 </span>
@@ -65,14 +65,8 @@ export default function HelpPage() {
         </section>
 
         <section className="route-section">
-          <h2 className="route-heading">隐私与举报</h2>
+          <h2 className="route-heading">隐私与安全</h2>
           <div className="plain-list">
-            <div className="plain-row">
-              <span className="plain-row-main">
-                <span className="plain-row-title">提交举报</span>
-                <span className="plain-row-copy">举报提交后进入管理员队列；当前接口尚未接入。</span>
-              </span>
-            </div>
             <Link className="plain-row" to="/me">
               <span className="plain-row-main">
                 <span className="plain-row-title">个人信息导出与账号删除</span>
@@ -85,7 +79,7 @@ export default function HelpPage() {
         <section className="route-section">
           <h2 className="route-heading">使用规则</h2>
           <div className="notice-block">
-            校园邀请用户不是正式学籍实名认证。平台不撮合私人车主载客，也不展示其他同学的手机号或社交账号。
+            校园用户不是正式学籍实名认证。平台不撮合私人车主载客，也不展示其他同学的手机号或社交账号。
             参与者自行确认行程与第三方叫车安排。
           </div>
         </section>

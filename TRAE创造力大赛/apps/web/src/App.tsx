@@ -2,7 +2,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import AppShell from './components/AppShell';
 import { useDemo } from './lib/store';
-import AdminPage from './pages/AdminPage';
+
 import ChatPage from './pages/ChatPage';
 import HelpPage from './pages/HelpPage';
 import HomePage from './pages/HomePage';
@@ -35,14 +35,7 @@ export default function App() {
         <Route path="messages" element={<MessagesPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="help" element={<HelpPage />} />
-        <Route
-          path="admin"
-          element={
-            <RequireLogin>
-              <AdminPage />
-            </RequireLogin>
-          }
-        />
+        
         <Route
           path="me"
           element={

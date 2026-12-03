@@ -33,6 +33,7 @@ export async function registerMeetingRoutes(app: FastifyInstance): Promise<void>
         windowStart: true,
         windowEnd: true,
         latestArrival: true,
+        pickupPointName: true,
         pickupPoint: { select: { name: true } },
         members: {
           where: { state: 'ACTIVE' },
@@ -50,7 +51,7 @@ export async function registerMeetingRoutes(app: FastifyInstance): Promise<void>
     return ok({
       tripId: trip.id,
       status: trip.status,
-      pickupPointName: trip.pickupPoint?.name ?? '集合点待确认',
+      pickupPointName: trip.pickupPointName ?? trip.pickupPoint?.name ?? '集合点待确认',
       travelDate: toShanghaiDate(trip.travelDate),
       windowStart: trip.windowStart.toISOString(),
       windowEnd: trip.windowEnd.toISOString(),

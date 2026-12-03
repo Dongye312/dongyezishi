@@ -3,7 +3,7 @@
  * 供 index.ts 启动与集成测试复用,插件注册顺序严格按 Agents.md §5.6
  */
 import path from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import Fastify from 'fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
@@ -20,6 +20,7 @@ import { registerTripLifecycleRoutes } from './routes/tripLifecycle.js';
 import { registerMeetingRoutes } from './routes/meeting.js';
 import { registerMessageRoutes } from './routes/messages.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
+import { registerAccountRoutes } from './routes/account.js';
 
 // 开发环境加载仓库根目录的 .env(cwd 为 apps/api 或仓库根均可)
 // 注意:已存在的环境变量优先,不会被文件覆盖
@@ -69,6 +70,7 @@ export async function buildApp() {
   const app = Fastify({
     logger,
     genReqId: () => `req_${crypto.randomUUID()}`,
+    trustProxy: process.env.TRUST_PROXY === 'true',
   });
 
   // 1. Helmet — 安全响应头
@@ -127,7 +129,7 @@ export async function buildApp() {
       api.get('/', async () => ({
         name: 'sameplace-api',
         version: '0.1.0',
-        demoMode: process.env.DEMO_MODE === 'true',
+        demoMode: process.env.DEMO_MODE === 'true' || process.env.NODE_ENV !== 'production',
       }));
       await registerAuthRoutes(api);
       await registerTripRoutes(api);
@@ -137,20 +139,30 @@ export async function buildApp() {
       await registerMessageRoutes(api);
       await registerNotificationRoutes(api);
       await registerDiscoveryRoutes(api);
+      await registerAccountRoutes(api);
     },
     { prefix: '/api/v1' },
   );
 
   // ===== 生产构建的前端静态页面 =====
-  let webIndexCache: string | null | undefined;
+  // 按文件修改时间缓存:前端重新构建后无需重启 API 也能返回最新页面
+  let webIndexCache: { path: string; mtimeMs: number; html: string } | null = null;
 
   async function loadWebIndex(): Promise<string | null> {
-    if (webIndexCache !== undefined) return webIndexCache;
     for (const candidate of webIndexCandidates) {
       try {
-        webIndexCache = await readFile(candidate, 'utf8');
+        const info = await stat(candidate);
+        if (
+          webIndexCache &&
+          webIndexCache.path === candidate &&
+          webIndexCache.mtimeMs === info.mtimeMs
+        ) {
+          return webIndexCache.html;
+        }
+        const html = await readFile(candidate, 'utf8');
+        webIndexCache = { path: candidate, mtimeMs: info.mtimeMs, html };
         app.log.info({ path: candidate }, 'Web app index loaded');
-        return webIndexCache;
+        return html;
       } catch {
         // 尝试下一个候选路径
       }

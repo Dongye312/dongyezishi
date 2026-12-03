@@ -24,13 +24,16 @@ export function toShanghaiDate(date: Date): string {
   return shanghaiDateFormatter.format(date);
 }
 
-export function toTripDto(trip: TripWithRelations): TripDto {
+export function toTripDto(
+  trip: TripWithRelations,
+  options: { redactMembers?: boolean } = {},
+): TripDto {
   return {
     id: trip.id,
     ownerId: trip.ownerId,
     ownerName: trip.owner.displayName,
     pickupPointId: trip.pickupPointId,
-    pickupPointName: trip.pickupPoint?.name ?? '校园集合点',
+    pickupPointName: trip.pickupPointName ?? trip.pickupPoint?.name ?? '校园集合点',
     destinationId: trip.destinationId,
     destinationName: trip.destinationName,
     destinationDetail: trip.destinationDetail,
@@ -47,12 +50,21 @@ export function toTripDto(trip: TripWithRelations): TripDto {
     version: trip.version,
     createdAt: trip.createdAt.toISOString(),
     members: trip.members.map((member) => ({
-      userId: member.userId,
+      // 非成员访客不返回内部账号标识,只保留展示所需昵称
+      userId: options.redactMembers ? '' : member.userId,
       name: member.user.displayName,
       role: member.role,
       joinedAt: member.joinedAt.toISOString(),
     })),
   };
+}
+
+/** 非发起人且非有效成员时,详情需要隐藏成员账号标识 */
+export function shouldRedactMembers(
+  trip: { ownerId: string; members: Array<{ userId: string }> },
+  userId: string,
+): boolean {
+  return trip.ownerId !== userId && !trip.members.some((member) => member.userId === userId);
 }
 
 export function toJoinRequestDto(

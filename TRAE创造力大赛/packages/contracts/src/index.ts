@@ -41,7 +41,6 @@ export const JoinRequestStatus = {
   CANCELED: 'CANCELED',
   EXPIRED: 'EXPIRED',
   WITHDRAWN: 'WITHDRAWN',
-  REMOVED: 'REMOVED',
   COMPLETED: 'COMPLETED',
 } as const;
 export type JoinRequestStatus = (typeof JoinRequestStatus)[keyof typeof JoinRequestStatus];
@@ -61,12 +60,7 @@ export const RideState = {
 } as const;
 export type RideState = (typeof RideState)[keyof typeof RideState];
 
-export const UserRole = {
-  USER: 'USER',
-  ADMIN: 'ADMIN',
-  OPERATOR: 'OPERATOR',
-} as const;
-export type UserRole = (typeof UserRole)[keyof typeof UserRole];
+
 
 export const MemberRole = {
   OWNER: 'OWNER',
@@ -119,7 +113,8 @@ export const ApiResponseSchema = z.object({
 // ========== 创建行程请求 ==========
 
 export const CreateTripSchema = z.object({
-  pickupPointId: z.string().uuid(),
+  pickupPointId: z.string().uuid().optional(),
+  pickupPointName: z.string().trim().min(1, '请填写集合点').max(40, '集合点最多 40 个字符').optional(),
   destinationId: z.string().uuid().nullable().optional(),
   destinationName: DestinationNameSchema,
   destinationDetail: DestinationDetailSchema,
@@ -294,7 +289,6 @@ export type DestinationDto = z.infer<typeof DestinationDtoSchema>;
 export const MeDtoSchema = z.object({
   id: z.string(),
   displayName: z.string(),
-  role: z.nativeEnum(UserRole),
   schoolId: z.string(),
   schoolName: z.string().nullable(),
   campusName: z.string().nullable(),

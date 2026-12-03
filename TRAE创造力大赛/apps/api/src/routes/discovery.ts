@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { windowsOverlap } from '@sameplace/contracts';
 import { prisma } from '../lib/prisma.js';
 import {
+  shouldRedactMembers,
   toJoinRequestDto,
   toShanghaiDate,
   toTripDto,
@@ -102,7 +103,7 @@ export async function registerDiscoveryRoutes(app: FastifyInstance): Promise<voi
         .sort((a, b) => overlap(b) - overlap(a) || a.windowStart.getTime() - b.windowStart.getTime());
     }
 
-    return ok({ trips: result.slice(0, 50).map(toTripDto) });
+    return ok({ trips: result.slice(0, 50).map((trip) => toTripDto(trip)) });
   });
 
   app.get('/trips/:id', async (request, reply) => {
@@ -111,20 +112,23 @@ export async function registerDiscoveryRoutes(app: FastifyInstance): Promise<voi
       return fail(reply, 400, 'VALIDATION_ERROR', params.error.issues[0]?.message ?? '行程 ID 不合法');
     }
 
-    const schoolId = await activeSchoolId();
-    if (!schoolId) return fail(reply, 404, 'NOT_FOUND', '行程不存在');
+    const user = await currentUser(request);
+    if (!user) {
+      return fail(reply, 401, 'UNAUTHENTICATED', '登录后可查看同行详情');
+    }
 
     const trip = await prisma.trip.findUnique({
       where: { id: params.data.id },
       include: tripInclude,
     });
-    if (!trip || trip.schoolId !== schoolId) {
+    if (!trip || trip.schoolId !== user.schoolId) {
       return fail(reply, 404, 'NOT_FOUND', '行程不存在');
     }
     if (!['RECRUITING', 'LOCKED', 'IN_PROGRESS'].includes(trip.status)) {
       return fail(reply, 404, 'NOT_FOUND', '该行程已结束或不可查看');
     }
-    return ok({ trip: toTripDto(trip) });
+
+    return ok({ trip: toTripDto(trip, { redactMembers: shouldRedactMembers(trip, user.id) }) });
   });
 
   app.get('/destinations', async () => {
@@ -174,7 +178,6 @@ export async function registerDiscoveryRoutes(app: FastifyInstance): Promise<voi
     return ok({
       id: user.id,
       displayName: user.displayName,
-      role: user.role,
       schoolId: user.schoolId,
       schoolName: user.schoolName,
       campusName: user.campusName,
@@ -191,7 +194,7 @@ export async function registerDiscoveryRoutes(app: FastifyInstance): Promise<voi
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
-    return ok({ trips: trips.map(toTripDto) });
+    return ok({ trips: trips.map((trip) => toTripDto(trip)) });
   });
 
   app.get('/me/requests', async (request, reply) => {

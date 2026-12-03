@@ -10,7 +10,7 @@ export interface DemoUser {
   phone: string;
   schoolName?: string;
   campusName?: string;
-  isAdmin?: boolean;
+  
 }
 
 export interface TripMember {
@@ -66,7 +66,8 @@ export interface DestinationSuggestion {
 }
 
 export interface NewTripInput {
-  pickupPointId: string;
+  pickupPointId?: string;
+  pickupPointName: string;
   destinationName: string;
   destinationDetail?: string;
   date: string;

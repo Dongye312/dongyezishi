@@ -283,11 +283,17 @@ function mapTrip(raw: unknown): DemoTrip {
     (typeof owner.displayName === 'string' && owner.displayName) ||
     (typeof owner.name === 'string' && owner.name) ||
     '';
-  const pickupPointId = typeof value.pickupPointId === 'string' ? value.pickupPointId : '';
   const pickupPointName =
     (typeof value.pickupPointName === 'string' && value.pickupPointName) ||
     (typeof pickup.name === 'string' && pickup.name) ||
     '';
+  // 自定义集合点没有目录 ID,用名称生成稳定的本地筛选键
+  const pickupPointId =
+    typeof value.pickupPointId === 'string' && value.pickupPointId
+      ? value.pickupPointId
+      : pickupPointName
+        ? `custom:${pickupPointName}`
+        : '';
   const members = Array.isArray(value.members)
     ? value.members
     : Array.isArray(value.tripMembers)
@@ -416,7 +422,7 @@ export async function fetchServerDataset(): Promise<ServerDataset> {
         id: String(userValue.id ?? ''),
         name: String(userValue.displayName ?? userValue.name ?? '校园用户'),
         phone: '',
-        isAdmin: userValue.role === 'ADMIN' || userValue.role === 'OPERATOR',
+        
       }
     : null;
 
@@ -482,6 +488,42 @@ export async function patchJson<T>(path: string, body: unknown): Promise<T> {
     method: 'PATCH',
     body: JSON.stringify(body ?? {}),
   }).then((payload) => unwrap<T>(payload));
+}
+
+export async function deleteJson<T>(path: string, body: unknown): Promise<T> {
+  return rawRequest(`${API_PREFIX}${path}`, {
+    method: 'DELETE',
+    body: JSON.stringify(body ?? {}),
+  }).then((payload) => unwrap<T>(payload));
+}
+
+/** 下载导出文件;202 表示任务仍在生成,按错误处理 */
+export async function downloadExport(id: string): Promise<{ blob: Blob; filename: string }> {
+  const response = await fetch(`${API_PREFIX}/me/export/${id}`, { credentials: 'include' });
+  if (!response.ok || response.status === 202) {
+    let body: unknown = null;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+    const record = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+    const nested = record.error;
+    const nestedRecord = nested && typeof nested === 'object' ? (nested as Record<string, unknown>) : {};
+    const message =
+      (typeof nestedRecord.message === 'string' && nestedRecord.message) ||
+      (response.status === 202 ? '导出文件还在生成中,请稍后重试' : `下载失败(${response.status})`);
+    const code =
+      (typeof nestedRecord.code === 'string' && nestedRecord.code) || `HTTP_${response.status}`;
+    throw new ApiError(message, response.status, code);
+  }
+
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const match = /filename="?([^";]+)"?/.exec(disposition);
+  return {
+    blob: await response.blob(),
+    filename: match?.[1] ?? `sameplace-export-${id}.json`,
+  };
 }
 
 /** 供 store 复用同一套契约响应适配 */

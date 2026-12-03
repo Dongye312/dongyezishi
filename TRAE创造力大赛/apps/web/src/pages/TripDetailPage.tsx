@@ -13,8 +13,10 @@ import {
   remainSeats,
   timeRange,
 } from '../lib/format';
+import { adaptTrip, apiRequest } from '../lib/api';
 import { useDemo } from '../lib/store';
 import type { ApplyResult } from '../lib/store';
+import type { DemoTrip } from '../lib/types';
 
 export default function TripDetailPage() {
   const { tripId } = useParams();
@@ -47,22 +49,42 @@ export default function TripDetailPage() {
   const [meetingCard, setMeetingCard] = useState<MeetingCardDto | null>(null);
   const [rideBusy, setRideBusy] = useState(false);
   const [rideError, setRideError] = useState('');
+  const [detailTrip, setDetailTrip] = useState<DemoTrip | null>(null);
 
   // 集合卡:仅成员可获取,非成员接口返回 404 时保持为空
   useEffect(() => {
-    if (!api.datasetReady || !tripId) return;
+    if (!tripId) return;
     let cancelled = false;
     const load = async () => {
       const card = await loadMeetingCard(tripId);
       if (!cancelled) setMeetingCard(card);
     };
     void load();
-    const timer = window.setInterval(() => void load(), 10000);
+    const timer = api.datasetReady ? window.setInterval(() => void load(), 10000) : undefined;
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      if (timer) window.clearInterval(timer);
     };
   }, [api.datasetReady, tripId, loadMeetingCard]);
+
+  // 详情按身份分级:未登录返回 401,访客只拿到脱敏成员信息
+  useEffect(() => {
+    if (!user || !tripId) {
+      setDetailTrip(null);
+      return;
+    }
+    let cancelled = false;
+    apiRequest<{ trip: unknown }>(`/trips/${tripId}`)
+      .then((body) => {
+        if (!cancelled) setDetailTrip(adaptTrip(body.trip));
+      })
+      .catch(() => {
+        if (!cancelled) setDetailTrip(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, tripId]);
 
   const handleRideUpdate = async (state: RideState) => {
     if (!tripId) return;
@@ -77,7 +99,34 @@ export default function TripDetailPage() {
     setMeetingCard(await loadMeetingCard(tripId));
   };
 
-  const trip = trips.find((item) => item.id === tripId);
+  const trip = detailTrip ?? trips.find((item) => item.id === tripId);
+
+  if (!user) {
+    return (
+      <section className="page route-page" aria-label="行程详情">
+        <PageHeader title="行程详情" backTo="/" />
+        <div className="route-content">
+          <div className="notice-block warning">
+            <strong>登录后可查看同行详情</strong>
+            <p>详情仅向同校用户展示路线、时间、人数与申请入口，不会展示手机号或微信。</p>
+          </div>
+          <div className="empty-route">
+            <h2>需要登录</h2>
+            <p>使用校园账号登录后即可查看这趟同行的完整信息。</p>
+            <Link
+              className="primary-button"
+              to={`/login?returnTo=${encodeURIComponent(location.pathname)}`}
+            >
+              登录后查看
+            </Link>
+            <Link className="inline-action" to="/">
+              返回同行大厅
+            </Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   if (!trip) {
     return (
@@ -185,7 +234,7 @@ export default function TripDetailPage() {
               >
                 取消这次同行
               </button>
-              <p className="dock-hint">确认出发后停止招募，行程群持续可用</p>
+              <p className="dock-hint">确认出发后不再接受新申请，行程群持续可用</p>
             </>
           ) : inProgress ? (
             <>
@@ -282,7 +331,7 @@ export default function TripDetailPage() {
           {full
             ? '当前没有开放席位，可返回查看其他计划'
             : closed
-              ? '发起人已停止招募，可以查看其他同行计划'
+              ? '该行程已不可申请，可以查看其他同行计划'
               : '发起人确认后，才会开放站内群聊'}
         </p>
       </footer>
@@ -580,7 +629,7 @@ export default function TripDetailPage() {
                 <span className="member-initial">{owner.name.slice(0, 1)}</span>
                 <span className="od-fill">
                   <span className="member-name">{owner.name}</span>
-                  <span className="member-role">发起人 · 校园邀请用户</span>
+                  <span className="member-role">发起人 · 校园用户</span>
                 </span>
                 <span className="member-status">发起计划</span>
               </div>
@@ -624,7 +673,7 @@ export default function TripDetailPage() {
             <span className="member-initial">{trip.ownerName.slice(0, 1)}</span>
             <span className="organizer-details">
               <span className="organizer-name">{trip.ownerName}</span>
-              <span className="organizer-proof">校园邀请用户 · 不是正式学籍实名认证</span>
+              <span className="organizer-proof">校园用户 · 不是正式学籍实名认证</span>
             </span>
             <span className="initiated-count">
               公开发起

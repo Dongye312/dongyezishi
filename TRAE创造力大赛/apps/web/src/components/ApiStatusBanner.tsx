@@ -28,7 +28,7 @@ export default function ApiStatusBanner() {
     api.phase === 'checking'
       ? '正在检查 API 连接…'
       : api.phase === 'offline'
-        ? '未连接 API · 当前为离线演示数据'
+        ? '本地演示模式 · 数据保存在当前浏览器'
         : api.datasetReady
           ? `API 已连接 · ${api.meta?.name ?? 'sameplace'} ${api.meta?.version ?? ''} · 数据来自服务端`
           : `API 已连接 · 业务端点 ${available}/${business.length} · 当前为演示数据`;

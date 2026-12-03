@@ -23,13 +23,12 @@ const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 10;
 
 const DemoSessionSchema = z.object({
-  identity: z.enum(['organizer', 'traveler', 'admin']),
+  identity: z.enum(['organizer', 'traveler']),
 });
 
 const DEMO_USER_IDS = {
   organizer: '44444444-4444-4444-8444-444444444401',
   traveler: '44444444-4444-4444-8444-444444444402',
-  admin: '44444444-4444-4444-8444-444444444404',
 } as const;
 
 interface LoginFailure {
@@ -77,7 +76,6 @@ function readSessionToken(request: FastifyRequest): string | undefined {
 function toMe(user: {
   id: string;
   displayName: string;
-  role: string;
   schoolId: string;
   schoolName: string | null;
   campusName: string | null;
@@ -85,7 +83,6 @@ function toMe(user: {
   return {
     id: user.id,
     displayName: user.displayName,
-    role: user.role,
     schoolId: user.schoolId,
     schoolName: user.schoolName,
     campusName: user.campusName,
@@ -161,7 +158,6 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
           displayName: parsed.data.displayName ?? `同学${phone.slice(-4)}`,
           schoolName: parsed.data.schoolName,
           campusName: parsed.data.campusName,
-          role: 'USER',
           status: 'ACTIVE',
         },
       });
@@ -199,7 +195,7 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
       return fail(reply, 401, 'UNAUTHENTICATED', '手机号或密码不正确');
     }
     if (user.status !== 'ACTIVE') {
-      return fail(reply, 403, 'FORBIDDEN', '账号已被暂停,请联系校园管理员');
+      return fail(reply, 403, 'FORBIDDEN', '账号不可用，请重新注册或联系平台支持');
     }
 
     loginFailures.delete(phoneHash);
