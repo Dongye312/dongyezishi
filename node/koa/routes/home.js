@@ -8,7 +8,8 @@ router.get('/home',(ctx) =>{
     console.log(ctx.body)
 })
 router.get('/about',(ctx) =>{
-    ctx.body = '关于'
+    ctx.body = fs.readFileSync('./template/about.html','utf-8')
+    console.log(fs.readFileSync('./template/about.html','utf-8'))
 })
 
 module.exports = router
