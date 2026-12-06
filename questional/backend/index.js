@@ -3,9 +3,12 @@ const app = new Koa();
 import cors from '@koa/cors';
 
 import homeRouter from './routes/home.js';
+import questionRouter from './routes/question.js';
 
-app.use(cors());
+app.use(cors());  // 允许跨域请求
+
 app.use(homeRouter.routes());
+app.use(questionRouter.routes());
 
 // app.use((ctx) => {
 //     ctx.body = 'hello world';

@@ -6,6 +6,7 @@ const pool = mysql.createPool({
     user: 'root',
     password: '1234',
     database: 'survey_db',
+    port: 3306,
 })
 
 export default pool;

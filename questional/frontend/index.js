@@ -1,6 +1,6 @@
 // 在页面初次加载时，调用后端接口获取题目数量
-fetch('http://localhost:3000/home')
-  .then(response => response.json())
+fetch('http://localhost:3001/home')
+  .then(response => response.json())  // 格式化数据
   .then(data => {
     // 更新页面上多处题目总数，每道题的分数，需要答题的数量
     document.querySelector('.totalCount').textContent = data.total;
