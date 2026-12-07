@@ -3,11 +3,11 @@ import { Link, useParams } from 'react-router-dom';
 import BottomSheet from '../components/BottomSheet';
 import PageHeader from '../components/PageHeader';
 import { fullDateLabel, relativeTime, remainSeats, timeRange } from '../lib/format';
-import { useDemo } from '../lib/store';
+import { useApp } from '../lib/store';
 
 export default function RequestsPage() {
   const { tripId } = useParams();
-  const { user, trips, requests, decide } = useDemo();
+  const { user, trips, requests, decide } = useApp();
   const [tab, setTab] = useState<'pending' | 'accepted'>('pending');
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');

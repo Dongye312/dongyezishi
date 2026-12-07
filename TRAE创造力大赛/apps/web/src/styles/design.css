@@ -114,16 +114,6 @@
       line-height: 16px;
       white-space: nowrap;
     }
-    .demo-note {
-      min-height: 36px;
-      display: flex;
-      align-items: center;
-      padding: 6px 16px;
-      background: var(--blue-100);
-      color: var(--blue-800);
-      font-size: 12px;
-      line-height: 18px;
-    }
     .hall-scroll, .detail-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--line-300) transparent; }
     .hall-scroll { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
     .hall-content { padding: 22px 16px 24px; }

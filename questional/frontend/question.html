@@ -34,7 +34,7 @@
       <h1 class="sr-only">生活常识答题</h1>
       <div class="progress">
         <div class="progress__meta">
-          <span class="progress__label" id="progressLabel">第 1 / 5 题</span>
+          <span class="progress__label" id="progressLabel">第 <span id="currentQuestionID">0</span> / 5 题</span>
           <span class="progress__percent" id="progressPercent">20%</span>
         </div>
         <div class="progress__track" id="progressBar" role="progressbar" aria-label="答题进度" aria-valuemin="1"
@@ -60,7 +60,7 @@
           </div>
         </div>
         <div class="qcard__actions">
-          <button class="btn btn--primary" id="nextBtn" type="button">
+          <button class="btn btn--primary" id="nextBtn" type="button" disabled>
             <span id="nextLabel">下一题</span>
             <span class="btn__spinner" aria-hidden="true"></span>
             <svg class="od-icon btn__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"

@@ -1,10 +1,10 @@
-/** 前端演示数据模型:与后端契约保持一致,静态案例全部为虚构 */
+/** 前端数据模型:与后端契约保持一致 */
 
 export type LuggageLevel = 'NONE' | 'NORMAL' | 'LARGE';
 export type TripStatus = 'RECRUITING' | 'LOCKED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELED' | 'EXPIRED';
 export type RequestStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN';
 
-export interface DemoUser {
+export interface UserProfile {
   id: string;
   name: string;
   phone: string;
@@ -20,7 +20,7 @@ export interface TripMember {
   joinedAt: string;
 }
 
-export interface DemoTrip {
+export interface TripRecord {
   id: string;
   ownerId: string;
   ownerName: string;
@@ -80,7 +80,7 @@ export interface NewTripInput {
   note?: string;
 }
 
-export interface DemoNotification {
+export interface AppNotification {
   id: string;
   type: string;
   tripId?: string;
@@ -90,7 +90,7 @@ export interface DemoNotification {
   createdAt: string;
 }
 
-/** 行程群消息(演示模式由本地生成,服务端模式来自契约接口) */
+/** 行程群消息(本地模式由浏览器生成,服务端模式来自契约接口) */
 export interface ChatMessage {
   id: string;
   senderId?: string;

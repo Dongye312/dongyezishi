@@ -14,9 +14,9 @@ import {
   timeRange,
 } from '../lib/format';
 import { adaptTrip, apiRequest } from '../lib/api';
-import { useDemo } from '../lib/store';
+import { useApp } from '../lib/store';
 import type { ApplyResult } from '../lib/store';
-import type { DemoTrip } from '../lib/types';
+import type { TripRecord } from '../lib/types';
 
 export default function TripDetailPage() {
   const { tripId } = useParams();
@@ -34,7 +34,7 @@ export default function TripDetailPage() {
     completeTrip,
     loadMeetingCard,
     updateRideStatus,
-  } = useDemo();
+  } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -49,7 +49,7 @@ export default function TripDetailPage() {
   const [meetingCard, setMeetingCard] = useState<MeetingCardDto | null>(null);
   const [rideBusy, setRideBusy] = useState(false);
   const [rideError, setRideError] = useState('');
-  const [detailTrip, setDetailTrip] = useState<DemoTrip | null>(null);
+  const [detailTrip, setDetailTrip] = useState<TripRecord | null>(null);
 
   // 集合卡:仅成员可获取,非成员接口返回 404 时保持为空
   useEffect(() => {

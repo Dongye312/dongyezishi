@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom';
-import type { DemoTrip } from '../lib/types';
+import type { TripRecord } from '../lib/types';
 import { LUGGAGE_LABEL, fullDateLabel, remainSeats, timeRange } from '../lib/format';
 import { tripStatusMeta } from './StatusTag';
 import SeatRail from './SeatRail';
 
 interface TripCredentialProps {
-  trip: DemoTrip;
+  trip: TripRecord;
   serial?: string;
   compact?: boolean;
 }

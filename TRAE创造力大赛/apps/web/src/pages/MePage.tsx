@@ -4,10 +4,10 @@ import BottomSheet from '../components/BottomSheet';
 import PageHeader from '../components/PageHeader';
 import TripCredential from '../components/TripCredential';
 import { remainSeats } from '../lib/format';
-import { useDemo } from '../lib/store';
-import type { DemoTrip } from '../lib/types';
+import { useApp } from '../lib/store';
+import type { TripRecord } from '../lib/types';
 
-function myStatusText(trip: DemoTrip, userId: string, requests: ReturnType<typeof useDemo>['requests']) {
+function myStatusText(trip: TripRecord, userId: string, requests: ReturnType<typeof useApp>['requests']) {
   const request = requests.find(
     (item) =>
       item.tripId === trip.id &&
@@ -28,11 +28,10 @@ export default function MePage() {
     requests,
     notifications,
     logout,
-    resetDemo,
     exportData,
     deleteAccount,
-    api,
-  } = useDemo();
+    deleteTripRecord,
+  } = useApp();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get('tab') === 'joined' ? 'joined' : 'created';
@@ -43,6 +42,8 @@ export default function MePage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<TripRecord | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   if (!user) return null;
 
@@ -56,6 +57,20 @@ export default function MePage() {
         ? { tone: 'success', text: '导出文件已开始下载，文件在 24 小时内有效。' }
         : { tone: 'error', text: result.error ?? '导出失败，请稍后重试' },
     );
+  };
+
+  const handleDeleteTrip = async () => {
+    if (!deleteTarget || deleteBusy) return;
+    setDeleteBusy(true);
+    setFeedback(null);
+    const result = await deleteTripRecord(deleteTarget.id);
+    setDeleteBusy(false);
+    if (!result.ok) {
+      setFeedback({ tone: 'error', text: result.error ?? '删除失败，请稍后重试' });
+      return;
+    }
+    setDeleteTarget(null);
+    setFeedback({ tone: 'success', text: '行程记录已删除。' });
   };
 
   const handleDeleteAccount = async () => {
@@ -99,10 +114,8 @@ export default function MePage() {
               {user.schoolName
                 ? `${user.schoolName}${user.campusName ? ` · ${user.campusName}` : ''}`
                 : '校园用户'}
-              {api.datasetReady ? '' : ' · 演示身份'}
             </span>
           </span>
-          <span className="status-tag success">体验中</span>
         </div>
 
         <div className="my-overview" aria-label="我的同行概况">
@@ -119,7 +132,7 @@ export default function MePage() {
         <section className="route-section">
           <div className="my-list-heading">
             <h2 className="route-heading">我的行程</h2>
-            <span>{api.datasetReady ? '与服务端同步' : '本地示例记录'}</span>
+            <span>行程记录</span>
           </div>
           <div className="segmented my-tabs" aria-label="我的行程分类">
             <button
@@ -150,6 +163,7 @@ export default function MePage() {
                     isOwner || trip.members.some((member) => member.userId === user.id);
                   const remain = remainSeats(trip.capacity, trip.members.length);
                   const pending = pendingCountOf(trip.id);
+                  const terminal = ['COMPLETED', 'CANCELED', 'EXPIRED'].includes(trip.status);
                   return (
                     <article className="my-trip" key={trip.id}>
                       <div>
@@ -175,6 +189,16 @@ export default function MePage() {
                           </Link>
                         )}
                         {isOwner && remain === 0 && <span className="inline-action" style={{ opacity: 0.65 }}>已满员</span>}
+                        {terminal && (
+                          <button
+                            className="inline-action"
+                            type="button"
+                            style={{ color: 'var(--signal-red)' }}
+                            onClick={() => setDeleteTarget(trip)}
+                          >
+                            删除记录
+                          </button>
+                        )}
                       </div>
                     </article>
                   );
@@ -242,22 +266,6 @@ export default function MePage() {
               <small>进行中的行程会被取消，操作不可恢复</small>
             </span>
           </button>
-          
-          {!api.datasetReady && (
-            <button
-              className="setting-row"
-              type="button"
-              onClick={() => {
-                resetDemo();
-                navigate('/');
-              }}
-            >
-              <span>
-                重置示例数据
-                <small>恢复到初始静态案例</small>
-              </span>
-            </button>
-          )}
           <button
             className="setting-row"
             type="button"
@@ -285,7 +293,7 @@ export default function MePage() {
         }}
       >
         <p className="route-lead">
-          删除后将匿名化个人资料，取消你发起的进行中行程，解除你加入的同行关系，并立即终止所有登录会话。该操作不可恢复。
+          删除后将清除你的账号资料、进行中行程与同行关系，并立即退出登录。该操作不可恢复。
         </p>
         <div className="form-field">
           <label htmlFor="delete-password">输入登录密码确认</label>
@@ -317,6 +325,41 @@ export default function MePage() {
             type="button"
             disabled={busy}
             onClick={() => setDeleteOpen(false)}
+          >
+            取消
+          </button>
+        </div>
+      </BottomSheet>
+
+      <BottomSheet
+        open={deleteTarget !== null}
+        title="删除这条行程记录？"
+        onClose={() => {
+          if (deleteBusy) return;
+          setDeleteTarget(null);
+        }}
+      >
+        <p className="route-lead">
+          删除后这条记录会从「我的行程」中移除，且无法恢复。
+          {deleteTarget && deleteTarget.ownerId === user.id
+            ? '关联的申请与群聊记录也会一并清除。'
+            : '你只是从自己的列表中移除这条记录，发起人的行程不受影响。'}
+        </p>
+        <div className="plain-list" style={{ marginTop: 16 }}>
+          <button
+            className="secondary-button"
+            type="button"
+            disabled={deleteBusy}
+            style={{ color: 'var(--signal-red)', borderColor: '#edc7c1' }}
+            onClick={() => void handleDeleteTrip()}
+          >
+            {deleteBusy ? '正在删除…' : '确认删除'}
+          </button>
+          <button
+            className="secondary-button"
+            type="button"
+            disabled={deleteBusy}
+            onClick={() => setDeleteTarget(null)}
           >
             取消
           </button>

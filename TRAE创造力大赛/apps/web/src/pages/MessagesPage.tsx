@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
 import { addDaysISO, relativeTime } from '../lib/format';
-import { useDemo } from '../lib/store';
-import type { DemoNotification } from '../lib/types';
+import { useApp } from '../lib/store';
+import type { AppNotification } from '../lib/types';
 
 type Filter = 'all' | 'request' | 'trip';
 
@@ -28,7 +28,7 @@ function dayGroup(iso: string): string {
   return `${y}-${m}-${d}` === addDaysISO(0) ? '今天' : '更早';
 }
 
-function metaFor(notification: DemoNotification): {
+function metaFor(notification: AppNotification): {
   type: 'request' | 'trip';
   icon: string;
   route: string;
@@ -68,7 +68,7 @@ function metaFor(notification: DemoNotification): {
 }
 
 export default function MessagesPage() {
-  const { user, notifications, markNotificationRead, markAllNotificationsRead } = useDemo();
+  const { user, notifications, markNotificationRead, markAllNotificationsRead } = useApp();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>('all');
 

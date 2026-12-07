@@ -5,7 +5,7 @@ import type { MeetingCardDto, RideState } from '@sameplace/contracts';
 import MeetingCard from '../components/MeetingCard';
 import PageHeader from '../components/PageHeader';
 import { fullDateLabel, timeRange } from '../lib/format';
-import { useDemo } from '../lib/store';
+import { useApp } from '../lib/store';
 
 interface ChatMessage {
   id: string;
@@ -17,7 +17,7 @@ interface ChatMessage {
 
 export default function ChatPage() {
   const { tripId } = useParams();
-  const { user, trips, api, loadMessages, sendMessage, loadMeetingCard, updateRideStatus } = useDemo();
+  const { user, trips, api, loadMessages, sendMessage, loadMeetingCard, updateRideStatus } = useApp();
   const trip = trips.find((item) => item.id === tripId);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -44,7 +44,7 @@ export default function ChatPage() {
       );
     };
     void load();
-    // 服务端模式轮询刷新;本地演示模式的更新来自当前标签页,无需轮询
+    // 服务端模式轮询刷新;本地模式的更新来自当前标签页,无需轮询
     const timer = api.datasetReady ? window.setInterval(() => void load(), 5000) : undefined;
     return () => {
       cancelled = true;

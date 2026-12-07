@@ -1,14 +1,14 @@
 /**
- * 本地演示数据库:IndexedDB 持久化
+ * 本地数据库:IndexedDB 持久化
  *
- * 仅在未连接后端 API 的前端演示模式下使用。
+ * 仅在未连接后端 API 的本地模式下使用。
  * 账号、行程、申请、群聊与叫车进度都保存在当前浏览器,
  * 不会上传到任何服务器;换设备或清除站点数据后会丢失。
  */
 import { normalizePhone } from '@sameplace/contracts';
 import type { RideState } from '@sameplace/contracts';
-import type { DemoState } from './store';
-import type { ChatMessage, DemoUser } from './types';
+import type { AppState } from './store';
+import type { ChatMessage, UserProfile } from './types';
 
 const DB_NAME = 'sameplace-local';
 const DB_VERSION = 1;
@@ -18,9 +18,9 @@ const STATE_KEY = 'state';
 const ACCOUNTS_KEY = 'accounts';
 const MESSAGES_KEY = 'messages';
 const RIDES_KEY = 'rides';
+const CLEAR_MARKER = 'sameplace.local.wipe.v2';
 
 const PASSWORD_ITERATIONS = 120_000;
-const SEED_PASSWORD = '12345678';
 
 export interface LocalAccount {
   id: string;
@@ -51,18 +51,63 @@ export interface LocalRegisterInput {
 
 export interface LocalAuthResult {
   ok: boolean;
-  user?: DemoUser;
+  user?: UserProfile;
   error?: string;
 }
 
-const SEED_ACCOUNTS = [
-  { id: 'u_me', phone: '+8613800138000', displayName: '陈默' },
-  { id: 'u_shen', phone: '+8613900139000', displayName: '沈一' },
-] as const;
-
 let databasePromise: Promise<IDBDatabase> | null = null;
+let cleanupPromise: Promise<void> | null = null;
 
-function openDatabase(): Promise<IDBDatabase> {
+/** 清理所有以 sameplace. 开头的 localStorage 键(旧版状态与草稿) */
+function clearLegacyStorage(): void {
+  try {
+    for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+      const key = localStorage.key(index);
+      if (key && key.startsWith('sameplace.')) localStorage.removeItem(key);
+    }
+  } catch {
+    // 隐私模式下忽略
+  }
+}
+
+/** 一次性清除所有已注册账号与本地业务数据 */
+async function performLocalDataCleanup(): Promise<void> {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    if (localStorage.getItem(CLEAR_MARKER) === 'done') return;
+  } catch {
+    return;
+  }
+
+  clearLegacyStorage();
+
+  if (typeof indexedDB !== 'undefined') {
+    if (databasePromise) {
+      await databasePromise.then((db) => db.close()).catch(() => undefined);
+      databasePromise = null;
+    }
+    await new Promise<void>((resolve) => {
+      const request = indexedDB.deleteDatabase(DB_NAME);
+      request.onsuccess = () => resolve();
+      request.onerror = () => resolve();
+      request.onblocked = () => resolve();
+    });
+  }
+
+  try {
+    localStorage.setItem(CLEAR_MARKER, 'done');
+  } catch {
+    // 隐私模式下忽略
+  }
+}
+
+function ensureLocalDataCleanup(): Promise<void> {
+  if (!cleanupPromise) cleanupPromise = performLocalDataCleanup();
+  return cleanupPromise;
+}
+
+async function openDatabase(): Promise<IDBDatabase> {
+  await ensureLocalDataCleanup();
   if (typeof indexedDB === 'undefined') {
     return Promise.reject(new Error('当前浏览器不支持 IndexedDB'));
   }
@@ -114,7 +159,7 @@ function fromHex(hex: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-/** 非安全上下文没有 WebCrypto 时的降级摘要,只用于本地演示 */
+/** 非安全上下文没有 WebCrypto 时的降级摘要,仅用于本地校验 */
 function fallbackDigest(saltHex: string, password: string): string {
   const raw = `${saltHex}:${password}`;
   let hash = 2166136261;
@@ -148,7 +193,7 @@ async function digestPassword(
   return { salt: toHex(salt), hash: toHex(new Uint8Array(bits)) };
 }
 
-function toDemoUser(account: LocalAccount): DemoUser {
+function toUserProfile(account: LocalAccount): UserProfile {
   return {
     id: account.id,
     name: account.displayName,
@@ -160,31 +205,6 @@ function toDemoUser(account: LocalAccount): DemoUser {
 
 async function readAccounts(): Promise<LocalAccount[]> {
   return (await readKey<LocalAccount[]>(ACCOUNTS_KEY)) ?? [];
-}
-
-/** 首次进入时补齐两个可直接登录的演示账号(密码 12345678) */
-export async function ensureSeedAccounts(): Promise<void> {
-  const accounts = await readAccounts();
-  const missing = SEED_ACCOUNTS.filter(
-    (seed) => !accounts.some((account) => account.phone === seed.phone),
-  );
-  if (missing.length === 0) return;
-
-  const created: LocalAccount[] = [];
-  for (const seed of missing) {
-    const { salt, hash } = await digestPassword(SEED_PASSWORD);
-    created.push({
-      id: seed.id,
-      phone: seed.phone,
-      displayName: seed.displayName,
-      schoolName: '江州大学(试点)',
-      campusName: '主校区',
-      salt,
-      hash,
-      createdAt: new Date().toISOString(),
-    });
-  }
-  await writeKey(ACCOUNTS_KEY, [...accounts, ...created]);
 }
 
 export async function registerLocalAccount(input: LocalRegisterInput): Promise<LocalAuthResult> {
@@ -211,7 +231,14 @@ export async function registerLocalAccount(input: LocalRegisterInput): Promise<L
     createdAt: new Date().toISOString(),
   };
   await writeKey(ACCOUNTS_KEY, [...accounts, account]);
-  return { ok: true, user: toDemoUser(account) };
+  return { ok: true, user: toUserProfile(account) };
+}
+
+async function passwordMatches(account: LocalAccount, password: string): Promise<boolean> {
+  if (account.hash.startsWith('fnv1a$')) {
+    return account.hash === fallbackDigest(account.salt, password);
+  }
+  return (await digestPassword(password, account.salt)).hash === account.hash;
 }
 
 export async function loginLocalAccount(
@@ -226,24 +253,43 @@ export async function loginLocalAccount(
     return { ok: false, error: '该手机号尚未注册，请先注册新账号。' };
   }
 
-  const matched = account.hash.startsWith('fnv1a$')
-    ? account.hash === fallbackDigest(account.salt, password)
-    : (await digestPassword(password, account.salt)).hash === account.hash;
-  if (!matched) {
+  if (!(await passwordMatches(account, password))) {
     return { ok: false, error: '手机号或密码不正确。' };
   }
-  return { ok: true, user: toDemoUser(account) };
+  return { ok: true, user: toUserProfile(account) };
 }
 
-export async function readLocalState(): Promise<DemoState | null> {
+export async function deleteLocalAccount(
+  phoneRaw: string,
+  password: string,
+): Promise<LocalAuthResult> {
+  const phone = normalizePhone(phoneRaw);
+  if (!phone) return { ok: false, error: '无法识别当前账号。' };
+
+  const accounts = await readAccounts();
+  const account = accounts.find((item) => item.phone === phone);
+  if (!account) return { ok: false, error: '账号不存在。' };
+  if (!(await passwordMatches(account, password))) {
+    return { ok: false, error: '登录密码不正确。' };
+  }
+
+  await writeKey(
+    ACCOUNTS_KEY,
+    accounts.filter((item) => item.phone !== phone),
+  );
+  await clearLocalBusinessData();
+  return { ok: true };
+}
+
+export async function readLocalState(): Promise<AppState | null> {
   try {
-    return await readKey<DemoState>(STATE_KEY);
+    return await readKey<AppState>(STATE_KEY);
   } catch {
     return null;
   }
 }
 
-export async function saveLocalState(state: DemoState): Promise<void> {
+export async function saveLocalState(state: AppState): Promise<void> {
   await writeKey(STATE_KEY, state);
 }
 
@@ -279,7 +325,25 @@ export async function writeLocalRideStatus(
   await writeKey(RIDES_KEY, { ...all, [tripId]: status });
 }
 
-/** 重置演示数据:清空行程、申请、群聊与叫车进度,保留已注册账号 */
+/** 删除单条行程关联的群聊与叫车进度 */
+export async function removeLocalTripData(tripId: string): Promise<void> {
+  const messages = (await readKey<StoredMessages>(MESSAGES_KEY)) ?? {};
+  if (messages[tripId]) {
+    await writeKey(
+      MESSAGES_KEY,
+      Object.fromEntries(Object.entries(messages).filter(([key]) => key !== tripId)),
+    );
+  }
+  const rides = (await readKey<StoredRides>(RIDES_KEY)) ?? {};
+  if (rides[tripId]) {
+    await writeKey(
+      RIDES_KEY,
+      Object.fromEntries(Object.entries(rides).filter(([key]) => key !== tripId)),
+    );
+  }
+}
+
+/** 清空本地业务数据:行程、申请、群聊与叫车进度,保留已注册账号 */
 export async function clearLocalBusinessData(): Promise<void> {
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {

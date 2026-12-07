@@ -69,7 +69,6 @@
 | 详情页 | `.page.detail-page` | 顶部 `.inner-topbar` + `.detail-scroll` + 固定 `.detail-dock` |
 | 二级页 | `.page.route-page` | 顶部 `.inner-topbar` + `.route-content` |
 | 品牌头 | `.masthead` / `.wordmark` / `.masthead-sub` / `.campus-mark` | 仅大厅使用；文案固定「同站走」「同校同行 · 自行叫车」，右侧显示当前用户的校区（未登录显示「校园同行」） |
-| 示例提示 | `.demo-note` | 蓝底浅色提示带；未登录时显示，登录后隐藏 |
 | 底部导航 | `.bottom-nav.global-bottom-nav` / `.nav-item` / `.nav-badge` | 4 项固定顺序：同行大厅 `/`、发布 `/trips/new`、消息 `/messages`、我的 `/me`；当前项 `aria-current="page"`；未读用 `.nav-badge`，>9 显示 `9+` |
 | 二级页头 | `.inner-topbar` / `.topbar-button` / `.topbar-title` | 左返回、中标题、右动作；标题居中 |
 
@@ -177,10 +176,8 @@
 ## 7. 实现差异备案（允许，不得扩大）
 
 - 路由使用 `HashRouter`，以支持 `dist/index.html` 直接双击打开；路径语义不变。
-- 登录页提供「发起人 / 同行者」两个本地示例入口；均为虚构身份，不请求真实短信或账号。
+- 登录页使用手机号 + 密码注册/登录，注册时填写学校与校区；错误直接展示服务端提示，不静默伪装成功。
 - 群聊中「集合卡 · 叫车进度」由发起人手动标记、服务端同步，不连接任何叫车服务。
-- 大厅顶部 `demo-note` 扩展为 API 连接状态提示带：显示实际探测到的端点数量与契约缺口数，点击打开 `BottomSheet` 展示端点探测结果与结构性差异；复用既有 `demo-note` / `plain-list` / `status-tag` / `BottomSheet` 类名，未新增颜色、圆角或字体。该提示带登录后仍显示，因为它描述 API 状态而非示例身份。
-- 登录页使用手机号 + 密码注册/登录，注册时填写学校与校区，按契约路径请求 `/auth/register`、`/auth/login`、`/demo/session`；错误直接展示服务端提示，不静默伪装成功。
 
 ---
 

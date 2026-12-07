@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { useDemo } from '../lib/store';
+import { useApp } from '../lib/store';
 
 interface NavItem {
   to: string;
@@ -41,7 +41,7 @@ function activeTabFor(pathname: string): string {
 
 export default function BottomNav() {
   const { pathname } = useLocation();
-  const { user, notifications } = useDemo();
+  const { user, notifications } = useApp();
 
   const unread = user ? notifications.filter((notification) => !notification.readAt).length : 0;
 

@@ -129,7 +129,6 @@ export async function buildApp() {
       api.get('/', async () => ({
         name: 'sameplace-api',
         version: '0.1.0',
-        demoMode: process.env.DEMO_MODE === 'true' || process.env.NODE_ENV !== 'production',
       }));
       await registerAuthRoutes(api);
       await registerTripRoutes(api);

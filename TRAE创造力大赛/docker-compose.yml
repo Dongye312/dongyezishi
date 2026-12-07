@@ -44,7 +44,6 @@ services:
       EVENT_HASH_PEPPER: ${EVENT_HASH_PEPPER:?EVENT_HASH_PEPPER is required}
       APP_ORIGIN: ${APP_ORIGIN:?APP_ORIGIN is required}
       TRUST_PROXY: 'true'
-      DEMO_MODE: ${DEMO_MODE:-false}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     ports:
       - '127.0.0.1:3000:3000'

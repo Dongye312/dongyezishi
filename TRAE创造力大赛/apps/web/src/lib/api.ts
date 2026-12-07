@@ -1,7 +1,7 @@
 import type {
-  DemoNotification,
-  DemoUser,
-  DemoTrip,
+  AppNotification,
+  UserProfile,
+  TripRecord,
   DestinationSuggestion,
   JoinRequest,
   LuggageLevel,
@@ -51,7 +51,6 @@ export interface EndpointProbe {
 export interface ApiMeta {
   name: string;
   version: string;
-  demoMode: boolean;
 }
 
 export interface ApiProbeResult {
@@ -213,10 +212,10 @@ export async function probeApi(): Promise<ApiProbeResult> {
 // ===== 契约响应适配 =====
 
 export interface ServerDataset {
-  user: DemoUser | null;
-  trips: DemoTrip[];
+  user: UserProfile | null;
+  trips: TripRecord[];
   requests: JoinRequest[];
-  notifications: DemoNotification[];
+  notifications: AppNotification[];
   pickupPoints: PickupPoint[];
   destinations: DestinationSuggestion[];
 }
@@ -268,7 +267,7 @@ const TRIP_STATUSES: TripStatus[] = [
   'EXPIRED',
 ];
 
-function mapTrip(raw: unknown): DemoTrip {
+function mapTrip(raw: unknown): TripRecord {
   const value = (raw ?? {}) as Record<string, unknown>;
   const owner = (value.owner ?? {}) as Record<string, unknown>;
   const pickup = (value.pickupPoint ?? {}) as Record<string, unknown>;
@@ -385,7 +384,7 @@ function mapRequest(raw: unknown): JoinRequest {
   };
 }
 
-function mapNotification(raw: unknown): DemoNotification {
+function mapNotification(raw: unknown): AppNotification {
   const value = (raw ?? {}) as Record<string, unknown>;
   const id = String(value.id ?? '');
   if (!id) throw new ContractMismatchError('通知', ['id']);
@@ -417,7 +416,7 @@ export async function fetchServerDataset(): Promise<ServerDataset> {
     ]);
 
   const userValue = meBody ? unwrap<Record<string, unknown>>(meBody) : null;
-  const user: DemoUser | null = userValue
+  const user: UserProfile | null = userValue
     ? {
         id: String(userValue.id ?? ''),
         name: String(userValue.displayName ?? userValue.name ?? '校园用户'),
@@ -426,7 +425,7 @@ export async function fetchServerDataset(): Promise<ServerDataset> {
       }
     : null;
 
-  const tripMap = new Map<string, DemoTrip>();
+  const tripMap = new Map<string, TripRecord>();
   for (const raw of [...listOf(tripsBody, ['trips', 'items']), ...listOf(myTripsBody, ['trips', 'items'])]) {
     const trip = mapTrip(raw);
     tripMap.set(trip.id, trip);
@@ -434,7 +433,7 @@ export async function fetchServerDataset(): Promise<ServerDataset> {
   const trips = Array.from(tripMap.values());
 
   const requests: JoinRequest[] = listOf(myRequestsBody, ['requests', 'items']).map(mapRequest);
-  const notifications: DemoNotification[] = listOf(notificationsBody, [
+  const notifications: AppNotification[] = listOf(notificationsBody, [
     'notifications',
     'items',
   ]).map(mapNotification);

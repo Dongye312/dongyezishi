@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import ApiStatusBanner from '../components/ApiStatusBanner';
 import TripCredential from '../components/TripCredential';
 import { addDaysISO, dayLabel, fullDateLabel } from '../lib/format';
-import { useDemo } from '../lib/store';
+import { useApp } from '../lib/store';
 
 type DateFilter = 'tomorrow' | 'after' | 'all';
 type TimeFilter = 'all' | 'morning' | 'noon' | 'afternoon';
@@ -41,7 +40,7 @@ function timeMatches(start: string, filter: TimeFilter): boolean {
 }
 
 export default function HomePage() {
-  const { user, trips } = useDemo();
+  const { user, trips } = useApp();
   const [dateFilter, setDateFilter] = useState<DateFilter>('all');
   const [keyword, setKeyword] = useState('');
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
@@ -80,7 +79,6 @@ export default function HomePage() {
             {user ? user.campusName ?? user.schoolName ?? '校园用户' : '校园同行'}
           </span>
         </div>
-        <ApiStatusBanner />
       </header>
 
       <div className="hall-scroll">

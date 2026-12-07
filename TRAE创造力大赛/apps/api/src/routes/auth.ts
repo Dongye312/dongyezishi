@@ -1,6 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { Prisma } from '@prisma/client';
-import { z } from 'zod';
 import {
   PasswordLoginSchema,
   RegisterAccountSchema,
@@ -21,15 +20,6 @@ const SESSION_COOKIE_DEV = 'sameplace_session';
 const SESSION_DAYS = 30;
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 10;
-
-const DemoSessionSchema = z.object({
-  identity: z.enum(['organizer', 'traveler']),
-});
-
-const DEMO_USER_IDS = {
-  organizer: '44444444-4444-4444-8444-444444444401',
-  traveler: '44444444-4444-4444-8444-444444444402',
-} as const;
 
 interface LoginFailure {
   count: number;
@@ -214,28 +204,5 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
     }
     clearSessionCookie(reply);
     return ok({ ok: true });
-  });
-
-  app.post('/demo/session', async (request, reply) => {
-    const demoEnabled = process.env.DEMO_MODE === 'true' || process.env.NODE_ENV !== 'production';
-    if (!demoEnabled) {
-      return fail(reply, 404, 'NOT_FOUND', '演示会话未启用');
-    }
-    const parsed = DemoSessionSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return fail(reply, 400, 'VALIDATION_ERROR', '演示身份不合法');
-    }
-
-    const user = await prisma.user.findUnique({ where: { id: DEMO_USER_IDS[parsed.data.identity] } });
-    if (!user) {
-      return fail(reply, 404, 'NOT_FOUND', '演示账号不存在,请先运行 pnpm prisma:seed');
-    }
-    if (user.status !== 'ACTIVE') {
-      return fail(reply, 403, 'FORBIDDEN', '演示账号不可用');
-    }
-
-    const token = await createSession(user.id, request);
-    setSessionCookie(reply, token);
-    return ok({ user: toMe(user) });
   });
 }

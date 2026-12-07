@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
 import ServiceNote from '../components/ServiceNote';
 import { addDaysISO, fullDateLabel } from '../lib/format';
-import { findConflictTrip, useDemo } from '../lib/store';
+import { findConflictTrip, useApp } from '../lib/store';
 import type { LuggageLevel } from '../lib/types';
 
 const DRAFT_KEY = 'sameplace.draft.newtrip.v1';
@@ -80,7 +80,7 @@ function Field({
 }
 
 export default function NewTripPage() {
-  const { user, trips, createTrip, destinations } = useDemo();
+  const { user, trips, createTrip, destinations } = useApp();
   const navigate = useNavigate();
   const [form, setForm] = useState<Draft>(loadDraft);
   const [errors, setErrors] = useState<string[]>([]);

@@ -3,12 +3,12 @@ import type { FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
 import { normalizePhone } from '@sameplace/contracts';
-import { useDemo } from '../lib/store';
+import { useApp } from '../lib/store';
 
 type Mode = 'login' | 'register';
 
 export default function LoginPage() {
-  const { api, loginWithPassword, registerAccount, loginAs } = useDemo();
+  const { api, loginWithPassword, registerAccount } = useApp();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -74,16 +74,6 @@ export default function LoginPage() {
     navigate(safeReturnTo, { replace: true });
   };
 
-  const enterDemo = async (identity: 'organizer' | 'traveler') => {
-    setBusy(true);
-    await loginAs(identity);
-    setBusy(false);
-    navigate(safeReturnTo, { replace: true });
-  };
-
-  const authGaps = api.gaps.filter((gap) => gap.id.startsWith('auth-') || gap.id === 'demo-session-failed');
-  const demoAvailable = api.phase !== 'online' || api.meta?.demoMode === true;
-
   return (
     <section className="page route-page" aria-label="登录与注册">
       <PageHeader title="登录与注册" backTo="/" />
@@ -93,16 +83,8 @@ export default function LoginPage() {
         <div className="notice-block">
           {api.phase === 'online'
             ? '使用手机号作为账号，密码至少 8 位；注册时填写你所在的学校与校区。登录状态由服务端 HttpOnly Cookie 保存。'
-            : '本地演示模式：账号与数据仅保存在当前浏览器。可直接注册新账号，或使用下方演示账号登录。'}
+            : '账号与数据保存在当前浏览器。请注册新账号后登录。'}
         </div>
-
-        {authGaps.length > 0 && (
-          <div className="notice-block warning" style={{ marginTop: 10 }}>
-            <strong>认证契约差异：</strong>
-            {authGaps.map((gap) => gap.title).join('；')}
-            。在大厅“契约差异”面板可查看完整探测结果。
-          </div>
-        )}
 
         <form onSubmit={submitCredentials} style={{ marginTop: 20 }}>
           <div className="od-row" style={{ marginBottom: 12 }}>
@@ -234,34 +216,7 @@ export default function LoginPage() {
           >
             {busy ? '处理中…' : mode === 'login' ? '登录' : '注册并登录'}
           </button>
-
-          <p className="form-help" style={{ marginTop: 12 }}>
-            演示账号：13800138000（陈默）、13900139000（沈一），密码均为 12345678。
-          </p>
         </form>
-
-        {demoAvailable && (
-          <>
-            <button
-              className="inline-action"
-              type="button"
-              onClick={() => void enterDemo('organizer')}
-              style={{ display: 'block', marginTop: 10 }}
-              disabled={busy}
-            >
-              体验发起人示例
-            </button>
-            <button
-              className="inline-action"
-              type="button"
-              onClick={() => void enterDemo('traveler')}
-              style={{ display: 'block' }}
-              disabled={busy}
-            >
-              体验同行者示例
-            </button>
-          </>
-        )}
 
         <Link className="inline-action" to="/" style={{ display: 'block' }}>
           返回同行大厅

@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import AppShell from './components/AppShell';
-import { useDemo } from './lib/store';
+import { useApp } from './lib/store';
 
 import ChatPage from './pages/ChatPage';
 import HelpPage from './pages/HelpPage';
@@ -15,7 +15,7 @@ import RequestsPage from './pages/RequestsPage';
 import TripDetailPage from './pages/TripDetailPage';
 
 function RequireLogin({ children }: { children: ReactNode }) {
-  const { user } = useDemo();
+  const { user } = useApp();
   const location = useLocation();
   if (!user) {
     return <Navigate to={`/login?returnTo=${encodeURIComponent(location.pathname)}`} replace />;

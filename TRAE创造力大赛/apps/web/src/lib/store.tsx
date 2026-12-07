@@ -18,37 +18,37 @@ import {
 import type { ApiProbeResult } from './api';
 import { buildGaps, STATIC_CONTRACT_GAPS } from './contract';
 import type { ApiSnapshot, ContractGap } from './contract';
-import { DEMO_TRAVELER, DEMO_USER } from './demoData';
 import { dateTime } from './format';
 import {
   appendLocalMessage,
   clearLocalBusinessData,
-  ensureSeedAccounts,
+  deleteLocalAccount,
   loginLocalAccount,
   readLocalMessages,
   readLocalRideStatus,
   readLocalState,
   registerLocalAccount,
+  removeLocalTripData,
   saveLocalState,
   writeLocalRideStatus,
 } from './localDb';
 import type {
   ChatMessage,
-  DemoNotification,
-  DemoUser,
-  DemoTrip,
+  AppNotification,
+  UserProfile,
+  TripRecord,
   DestinationSuggestion,
   JoinRequest,
   NewTripInput,
   PickupPoint,
 } from './types';
 
-export interface DemoState {
-  user: DemoUser | null;
-  trips: DemoTrip[];
+export interface AppState {
+  user: UserProfile | null;
+  trips: TripRecord[];
   requests: JoinRequest[];
   /** 已读的消息(申请通知)标识 */
-  notifications: DemoNotification[];
+  notifications: AppNotification[];
   pickupPoints: PickupPoint[];
   destinations: DestinationSuggestion[];
 }
@@ -59,7 +59,7 @@ export type DecideError = 'FULL' | 'NOT_FOUND' | 'FORBIDDEN' | 'ERROR';
 export interface ApplyResult {
   ok: boolean;
   error?: ApplyError;
-  conflictTrip?: DemoTrip;
+  conflictTrip?: TripRecord;
 }
 
 export interface DecideResult {
@@ -84,7 +84,7 @@ export interface ExportResult {
   filename?: string;
 }
 
-interface DemoContextValue extends DemoState {
+interface AppContextValue extends AppState {
   api: ApiSnapshot;
   refreshApiStatus: () => Promise<void>;
   loginWithPassword: (phone: string, password: string) => Promise<AuthResult>;
@@ -95,11 +95,10 @@ interface DemoContextValue extends DemoState {
     campusName: string,
     displayName?: string,
   ) => Promise<AuthResult>;
-  loginAs: (identity: 'organizer' | 'traveler') => Promise<void>;
   logout: () => Promise<void>;
   exportData: () => Promise<ExportResult>;
   deleteAccount: (password: string) => Promise<AuthResult>;
-  createTrip: (input: NewTripInput) => Promise<DemoTrip | null>;
+  createTrip: (input: NewTripInput) => Promise<TripRecord | null>;
   apply: (tripId: string, message: string) => Promise<ApplyResult>;
   leaveTrip: (tripId: string) => Promise<TripActionResult>;
   cancelTrip: (tripId: string) => Promise<TripActionResult>;
@@ -107,19 +106,20 @@ interface DemoContextValue extends DemoState {
   completeTrip: (tripId: string) => Promise<TripActionResult>;
   loadMeetingCard: (tripId: string) => Promise<MeetingCardDto | null>;
   updateRideStatus: (tripId: string, state: RideState) => Promise<TripActionResult>;
+  deleteTripRecord: (tripId: string) => Promise<TripActionResult>;
   withdraw: (requestId: string) => Promise<void>;
   decide: (requestId: string, decision: 'ACCEPTED' | 'DECLINED') => Promise<DecideResult>;
   markNotificationRead: (id: string) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
-  resetDemo: () => void;
+  resetLocalData: () => void;
   loadMessages: (tripId: string) => Promise<ChatMessage[] | null>;
   sendMessage: (tripId: string, content: string) => Promise<ChatMessage | null>;
 }
 
 const LEGACY_STORAGE_KEY = 'sameplace.state.v4';
 
-/** 空状态:不再注入任何演示行程、申请或目录,页面只展示服务端真实数据 */
-function freshState(): DemoState {
+/** 空状态:不注入任何预置行程、申请或目录,页面只展示真实数据 */
+function freshState(): AppState {
   return {
     user: null,
     trips: [],
@@ -130,13 +130,13 @@ function freshState(): DemoState {
   };
 }
 
-/** 迁移旧版 localStorage 演示数据,迁移后删除旧键 */
-function readLegacyState(): DemoState | null {
+/** 迁移旧版 localStorage 数据,迁移后删除旧键 */
+function readLegacyState(): AppState | null {
   try {
     const raw = localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return null;
     localStorage.removeItem(LEGACY_STORAGE_KEY);
-    const parsed = JSON.parse(raw) as Partial<DemoState>;
+    const parsed = JSON.parse(raw) as Partial<AppState>;
     if (parsed && Array.isArray(parsed.trips) && Array.isArray(parsed.requests)) {
       return {
         ...freshState(),
@@ -156,13 +156,13 @@ function readLegacyState(): DemoState | null {
 
 /** 找到与给定时间窗冲突的我已加入的行程 */
 export function findConflictTrip(
-  trips: DemoTrip[],
+  trips: TripRecord[],
   userId: string,
   date: string,
   startTime: string,
   endTime: string,
   excludeTripId?: string,
-): DemoTrip | undefined {
+): TripRecord | undefined {
   return trips.find((trip) => {
     if (trip.id === excludeTripId) return false;
     if (!trip.members.some((member) => member.userId === userId)) return false;
@@ -182,7 +182,7 @@ function errorMessage(error: unknown): string {
   return '请求没有完成,请稍后重试';
 }
 
-function readConflict(details: unknown): DemoTrip | undefined {
+function readConflict(details: unknown): TripRecord | undefined {
   if (details && typeof details === 'object' && 'conflictTrip' in details) {
     try {
       return adaptTrip((details as { conflictTrip: unknown }).conflictTrip);
@@ -208,7 +208,7 @@ function mapChatMessage(raw: unknown): ChatMessage {
   };
 }
 
-const DemoContext = createContext<DemoContextValue | null>(null);
+const AppContext = createContext<AppContextValue | null>(null);
 
 const INITIAL_API: ApiSnapshot = {
   phase: 'checking',
@@ -217,12 +217,12 @@ const INITIAL_API: ApiSnapshot = {
   datasetReady: false,
 };
 
-export function DemoProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<DemoState>(freshState);
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<AppState>(freshState);
   const [hydrated, setHydrated] = useState(false);
   const [api, setApi] = useState<ApiSnapshot>(INITIAL_API);
-  const [auth, setAuth] = useState<{ transport: 'api' | 'demo' }>({
-    transport: 'demo',
+  const [auth, setAuth] = useState<{ transport: 'api' | 'local' }>({
+    transport: 'local',
   });
 
   // 从 IndexedDB 恢复本地数据;首次访问时迁移旧版 localStorage 数据
@@ -240,7 +240,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
             await saveLocalState(legacy);
           }
         }
-        await ensureSeedAccounts();
       } catch {
         // IndexedDB 不可用时保持内存模式,不影响本次会话使用
       }
@@ -299,7 +298,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     const authAvailable = result.probes.some(
       (probe) => probe.id === 'me' && (probe.state === 'ok' || probe.state === 'auth'),
     );
-    setAuth({ transport: authAvailable ? 'api' : 'demo' });
+    setAuth({ transport: authAvailable ? 'api' : 'local' });
     setApi({
       phase: result.phase,
       meta: result.meta,
@@ -361,7 +360,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
 
   const loginWithPassword = useCallback(
     async (phone: string, password: string): Promise<AuthResult> => {
-      if (auth.transport === 'demo') {
+      if (auth.transport === 'local') {
         try {
           const result = await loginLocalAccount(phone, password);
           const nextUser = result.user;
@@ -403,7 +402,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       campusName: string,
       displayName?: string,
     ): Promise<AuthResult> => {
-      if (auth.transport === 'demo') {
+      if (auth.transport === 'local') {
         try {
           const result = await registerLocalAccount({
             phone,
@@ -449,33 +448,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     [auth.transport, addGap, syncFromServer, syncUser],
   );
 
-  const loginAs = useCallback(
-    async (identity: 'organizer' | 'traveler'): Promise<void> => {
-      if (auth.transport === 'api') {
-        try {
-          await postJson('/demo/session', { identity });
-          await syncFromServer().catch(() => undefined);
-          await syncUser();
-          return;
-        } catch (error) {
-          addGap({
-            id: 'demo-session-failed',
-            title: 'POST /demo/session 不可用',
-            detail: `${errorMessage(error)}${api.phase === 'online' ? '' : ';已使用本地演示身份。'}`,
-            severity: 'degraded',
-          });
-          if (api.phase === 'online') return;
-        }
-      }
-      setState((current) => ({
-        ...current,
-        user:
-          identity === 'traveler' ? { ...DEMO_TRAVELER } : { ...DEMO_USER },
-      }));
-    },
-    [auth.transport, addGap, api.phase, syncFromServer, syncUser],
-  );
-
   const logout = useCallback(async (): Promise<void> => {
     if (auth.transport === 'api') {
       await postJson('/auth/logout', {}).catch(() => undefined);
@@ -509,7 +481,18 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const deleteAccount = useCallback(
     async (password: string): Promise<AuthResult> => {
       if (!api.datasetReady) {
-        return { ok: false, error: '当前未连接服务端，无法删除账号。' };
+        const currentUser = state.user;
+        if (!currentUser) return { ok: false, error: '请先登录。' };
+        try {
+          const result = await deleteLocalAccount(currentUser.phone, password);
+          if (!result.ok) {
+            return { ok: false, error: result.error ?? '删除失败，请稍后重试' };
+          }
+          setState(freshState());
+          return { ok: true };
+        } catch {
+          return { ok: false, error: '删除失败，请检查浏览器本地存储。' };
+        }
       }
       try {
         await deleteJson('/me', { password });
@@ -519,11 +502,11 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         return { ok: false, error: errorMessage(error) };
       }
     },
-    [api.datasetReady],
+    [api.datasetReady, state.user],
   );
 
   const createTrip = useCallback(
-    async (input: NewTripInput): Promise<DemoTrip | null> => {
+    async (input: NewTripInput): Promise<TripRecord | null> => {
       if (api.datasetReady && state.user) {
         const toIso = (time: string) => new Date(`${input.date}T${time}:00+08:00`).toISOString();
         const payload = CreateTripSchema.parse({
@@ -560,7 +543,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       }
 
       if (!state.user) return null;
-      const trip: DemoTrip = {
+      const trip: TripRecord = {
         id: `t_${crypto.randomUUID()}`,
         ownerId: state.user.id,
         ownerName: state.user.name,
@@ -823,6 +806,63 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     [api.datasetReady, state.user, state.trips],
   );
 
+  // 删除已完成/已取消/已过期的行程记录:发起人删除整条记录,参与者只移除自己的关联
+  const deleteTripRecord = useCallback(
+    async (tripId: string): Promise<TripActionResult> => {
+      if (!api.datasetReady) {
+        const currentUser = state.user;
+        if (!currentUser) return { ok: false, error: '请先登录。' };
+        const trip = state.trips.find((item) => item.id === tripId);
+        if (!trip) return { ok: false, error: '该行程记录不存在。' };
+        if (!['COMPLETED', 'CANCELED', 'EXPIRED'].includes(trip.status)) {
+          return { ok: false, error: '只有已完成、已取消或已过期的行程可以删除。' };
+        }
+        const isOwner = trip.ownerId === currentUser.id;
+        const isMember = trip.members.some((member) => member.userId === currentUser.id);
+        if (!isOwner && !isMember) return { ok: false, error: '你不在该行程中。' };
+
+        if (isOwner) {
+          setState((current) => ({
+            ...current,
+            trips: current.trips.filter((item) => item.id !== tripId),
+            requests: current.requests.filter((request) => request.tripId !== tripId),
+            notifications: current.notifications.filter(
+              (notification) => notification.tripId !== tripId,
+            ),
+          }));
+          try {
+            await removeLocalTripData(tripId);
+          } catch {
+            // 群聊与叫车进度清理失败不影响记录删除
+          }
+        } else {
+          setState((current) => ({
+            ...current,
+            trips: current.trips.map((item) =>
+              item.id === tripId
+                ? {
+                    ...item,
+                    members: item.members.filter((member) => member.userId !== currentUser.id),
+                  }
+                : item,
+            ),
+            requests: current.requests.filter(
+              (request) =>
+                !(request.tripId === tripId && request.applicantId === currentUser.id),
+            ),
+            notifications: current.notifications.filter(
+              (notification) => notification.tripId !== tripId,
+            ),
+          }));
+        }
+        return { ok: true };
+      }
+
+      return { ok: false, error: '服务端暂不支持删除行程记录。' };
+    },
+    [api.datasetReady, state.user, state.trips],
+  );
+
   const withdraw = useCallback(
     async (requestId: string): Promise<void> => {
       if (api.datasetReady) {
@@ -857,7 +897,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       const action = decision === 'ACCEPTED' ? 'accept' : 'decline';
       let offlineError: unknown;
 
-      // 先尝试真实服务端,避免页面刚加载、探测尚未完成时误走本地演示分支
+      // 先尝试真实服务端,避免页面刚加载、探测尚未完成时误走本地分支
       try {
         await postJson(
           `/join-requests/${requestId}/${action}`,
@@ -880,7 +920,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         if (error instanceof ApiError) {
           if (error.code === 'TRIP_FULL') return { ok: false, error: 'FULL' };
           if (error.code === 'FORBIDDEN') return { ok: false, error: 'FORBIDDEN' };
-          // 仅当服务端不可达或接口未实现时,才退回本地演示数据
+          // 仅当服务端不可达或接口未实现时,才退回本地数据
           if (error.status === 0 || isRouteMissing(error)) {
             offlineError = error;
           } else {
@@ -1007,7 +1047,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     }
   }, [api.datasetReady, addGap]);
 
-  const resetDemo = useCallback(() => {
+  const resetLocalData = useCallback(() => {
     void clearLocalBusinessData().catch(() => undefined);
     setState(freshState());
   }, []);
@@ -1075,14 +1115,13 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <DemoContext.Provider
+    <AppContext.Provider
       value={{
         ...state,
         api,
         refreshApiStatus,
         loginWithPassword,
         registerAccount,
-        loginAs,
         logout,
         exportData,
         deleteAccount,
@@ -1096,20 +1135,21 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         completeTrip,
         loadMeetingCard,
         updateRideStatus,
+        deleteTripRecord,
         markNotificationRead,
         markAllNotificationsRead,
-        resetDemo,
+        resetLocalData,
         loadMessages,
         sendMessage,
       }}
     >
       {children}
-    </DemoContext.Provider>
+    </AppContext.Provider>
   );
 }
 
-export function useDemo(): DemoContextValue {
-  const ctx = useContext(DemoContext);
-  if (!ctx) throw new Error('useDemo 必须在 DemoProvider 内使用');
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp 必须在 AppProvider 内使用');
   return ctx;
 }

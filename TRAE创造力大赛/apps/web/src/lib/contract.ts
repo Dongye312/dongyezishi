@@ -66,7 +66,7 @@ export function buildGaps(probes: EndpointProbe[], phase: 'online' | 'offline'):
     runtime.push({
       id: 'api-offline',
       title: 'API 未连接',
-      detail: '当前使用离线演示数据,所有写操作只保存在本地 localStorage。',
+      detail: '当前处于离线模式,数据保存在当前浏览器。',
       severity: 'blocking',
     });
   }

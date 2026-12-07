@@ -10,7 +10,7 @@ router.get('/test', async (ctx) => {
     ctx.body = rows[0];
 });
 
-router.get('/home', async (ctx) => {
+router.get('/home', async (ctx) => {   // 定义首页接口
     // 从数据库中拿到题目的总数
     const [rows] = await db.query('SELECT COUNT(*) AS total FROM questions');
     // console.log(rows);

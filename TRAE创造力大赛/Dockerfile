@@ -22,5 +22,5 @@ ENV PORT=3000
 EXPOSE 3000
 
 # 启动前应用数据库迁移;seed 需手动执行,避免误清数据
-# 手动初始化示例数据: docker compose exec api pnpm run prisma:seed
+# 手动初始化基础数据: docker compose exec api pnpm run prisma:seed
 CMD ["sh", "-c", "pnpm run prisma:deploy && pnpm --filter @sameplace/api exec tsx src/index.ts"]
