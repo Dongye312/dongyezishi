@@ -18,7 +18,7 @@ const STATE_KEY = 'state';
 const ACCOUNTS_KEY = 'accounts';
 const MESSAGES_KEY = 'messages';
 const RIDES_KEY = 'rides';
-const CLEAR_MARKER = 'sameplace.local.wipe.v2';
+const CLEAR_MARKER = 'sameplace.local.wipe.v3';
 
 const PASSWORD_ITERATIONS = 120_000;
 

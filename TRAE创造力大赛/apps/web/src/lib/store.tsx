@@ -116,8 +116,6 @@ interface AppContextValue extends AppState {
   sendMessage: (tripId: string, content: string) => Promise<ChatMessage | null>;
 }
 
-const LEGACY_STORAGE_KEY = 'sameplace.state.v4';
-
 /** 空状态:不注入任何预置行程、申请或目录,页面只展示真实数据 */
 function freshState(): AppState {
   return {
@@ -128,30 +126,6 @@ function freshState(): AppState {
     pickupPoints: [],
     destinations: [],
   };
-}
-
-/** 迁移旧版 localStorage 数据,迁移后删除旧键 */
-function readLegacyState(): AppState | null {
-  try {
-    const raw = localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (!raw) return null;
-    localStorage.removeItem(LEGACY_STORAGE_KEY);
-    const parsed = JSON.parse(raw) as Partial<AppState>;
-    if (parsed && Array.isArray(parsed.trips) && Array.isArray(parsed.requests)) {
-      return {
-        ...freshState(),
-        user: parsed.user ?? null,
-        trips: parsed.trips,
-        requests: parsed.requests,
-        notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
-        pickupPoints: Array.isArray(parsed.pickupPoints) ? parsed.pickupPoints : [],
-        destinations: Array.isArray(parsed.destinations) ? parsed.destinations : [],
-      };
-    }
-  } catch {
-    // 本地数据损坏时忽略
-  }
-  return null;
 }
 
 /** 找到与给定时间窗冲突的我已加入的行程 */
@@ -231,14 +205,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void (async () => {
       try {
         const saved = await readLocalState();
-        if (saved) {
-          if (!cancelled) setState(saved);
-        } else {
-          const legacy = readLegacyState();
-          if (legacy) {
-            if (!cancelled) setState(legacy);
-            await saveLocalState(legacy);
-          }
+        // 行程、申请与通知一律以服务端为准,不恢复浏览器缓存的旧记录
+        if (saved?.user && !cancelled) {
+          setState({ ...freshState(), user: saved.user });
         }
       } catch {
         // IndexedDB 不可用时保持内存模式,不影响本次会话使用
@@ -267,7 +236,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const dataset = await fetchServerDataset();
     setState((current) => ({
       ...current,
-      user: dataset.user ?? current.user,
+      // 服务端未登录时清空账号态,避免残留已删除账号
+      user: dataset.user,
       trips: dataset.trips,
       requests: dataset.requests,
       notifications: dataset.notifications,
