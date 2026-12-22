@@ -12,4 +12,5 @@ while (true){
         messages.push(result)
     }
 
+    // 做Memory、skills 预取
 }
