@@ -1,7 +1,7 @@
 import { jsonSchema } from "ai";
 import { resolve } from "node:dns";
 
-export interface ToolDefintion {
+export interface ToolDefinition {
     name: string,
     description: string,
     parameters: Record<string, unknown>,   // json schema
@@ -14,14 +14,14 @@ export interface ToolDefintion {
 const DEFAULT_MAX_RESULTS_CHARS = 3000    // 默认最大返回字符数
 
 export class ToolRegistry {
-    private tools = new Map<string, ToolDefintion>()   // 工具注册表
+    private tools = new Map<string, ToolDefinition>()   // 工具注册表
 
     // 定义三个状态构成一把读写锁
     private exclusiveLock = false   // 独占锁持有者
     private concurrentCount = 0     // 共享锁持有者数量
     private waitQueue: Array<() => void> = []   // 需要等待的工具
 
-    register(...tools: ToolDefintion[]) {
+    register(...tools: ToolDefinition[]) {
         for (const tool of tools) {
             this.tools.set(tool.name, tool)
         }

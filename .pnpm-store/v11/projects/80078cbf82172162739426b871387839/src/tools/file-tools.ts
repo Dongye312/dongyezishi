@@ -1,9 +1,9 @@
-import { type ToolDefintion } from './tool-registry.ts'
+import { type ToolDefinition } from './tool-registry.ts'
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { resolve, join, relative } from 'node:path'  // 负责转化为绝对路径
 import fg from 'fast-glob'
 
-export const readFileTool: ToolDefintion = {
+export const readFileTool: ToolDefinition = {
   name: 'read_file',
   description: '读取指定路径的文件内容',
   parameters: {
@@ -22,7 +22,7 @@ export const readFileTool: ToolDefintion = {
   }
 }
 
-export const writeFileTool: ToolDefintion = {
+export const writeFileTool: ToolDefinition = {
   name: 'write_file',
   description: '写入内容到指定的文件中',
   parameters: {
@@ -42,7 +42,7 @@ export const writeFileTool: ToolDefintion = {
   },
 }
 
-export const listDirectoryTool: ToolDefintion = {
+export const listDirectoryTool: ToolDefinition = {
   name: 'list_directory',
   description: '列出指定目录下的所有文件和子目录',
   parameters: {
@@ -64,7 +64,7 @@ export const listDirectoryTool: ToolDefintion = {
   }
 }
 
-export const editFileTool: ToolDefintion = {
+export const editFileTool: ToolDefinition = {
   name: 'edit_file',
   description: '精确替换指定文件中的指定内容，用 old_string 定位要替换的文本，用 new_string 替换它，不是全量覆写，只改你指定的部分',
   parameters: {
@@ -99,7 +99,7 @@ export const editFileTool: ToolDefintion = {
   }
 }
 
-export const globTool: ToolDefintion = {
+export const globTool: ToolDefinition = {
   name: 'glob',
   description: '按模式搜索文件。支持 * 和 ** 通配符，如“src/**/*.ts” 匹配 src 目录下所有 TypeScript 文件。',
   parameters: {
@@ -127,7 +127,7 @@ export const globTool: ToolDefintion = {
   }
 }
 
-export const grepTool: ToolDefintion = {
+export const grepTool: ToolDefinition = {
   name: 'grep',
   description: '在文件中搜索匹配指定模式的内容，返回匹配的行号和内容',
   parameters: {
@@ -196,4 +196,4 @@ export const grepTool: ToolDefintion = {
   }
 }
 
-export const allTools: ToolDefintion[] = [readFileTool, writeFileTool, listDirectoryTool, editFileTool, globTool, grepTool] 
+export const allTools: ToolDefinition[] = [readFileTool, writeFileTool, listDirectoryTool, editFileTool, globTool, grepTool] 

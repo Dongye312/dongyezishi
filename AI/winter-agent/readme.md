@@ -71,8 +71,10 @@
  ## 工具列表
    1. 读取文件 readFile
    2. 写入文件 writeFile
-   3. 读取目录下的所有文件 readDir
+   3. 读取目录下的所有文件 listDir
    4. 编辑文件 editFile
    5. 按模式找文件 glob
    6. 精准搜索内容 grep
    7. 命令执行 bash
+   8. 抓取网页 fetchUrl
+   9. 搜索网络 search (tailavi 搜索引擎)
